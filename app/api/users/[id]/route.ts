@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import UserModel from "@/lib/models/user";
 
 connectDB();
@@ -8,6 +9,9 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     const user = await UserModel.findByIdAndDelete(id);

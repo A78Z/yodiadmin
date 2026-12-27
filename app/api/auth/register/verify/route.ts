@@ -1,12 +1,16 @@
 import User from "@/lib/models/user";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 
 import bcrypt from "bcrypt";
 
 await connectDB();
 
 export async function POST(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const data = await req.json();
 

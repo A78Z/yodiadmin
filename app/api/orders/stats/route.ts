@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import Order from "@/lib/models/order";
-import { options } from "@/app/api/auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
-import { isAdmin } from "@/lib/whatsapp-orders/access";
 import { mergeMonthlyStats, monthlySales } from "@/lib/whatsapp-orders/store";
 
 await connectDB();
 
 export async function GET() {
-  const session = await getServerSession(options);
-
-  if (!session || !session.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   try {
     // Statistiques des commandes par statut
@@ -88,7 +83,7 @@ export async function GET() {
     }));
 
     // Les demandes WhatsApp ne comptent qu'une fois livrées et payées.
-    const whatsappSales = await isAdmin() ? await monthlySales(sixMonthsAgo) : [];
+    const whatsappSales = await monthlySales(sixMonthsAgo);
 
     return NextResponse.json({
       statusStats: normalizedStatusStats,

@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import Product from "@/lib/models/product";
 import { connectDB } from "@/lib/db/dbase";
-import { getServerSession } from "next-auth";
-import { options } from "../auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 
 connectDB();
 
 export async function GET(req: Request) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const { searchParams } = new URL(req.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
@@ -63,12 +60,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const body = await req.json();
     const product = await Product.create(body);
     return NextResponse.json(product, { status: 201 });

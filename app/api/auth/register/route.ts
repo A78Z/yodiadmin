@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import User from "@/lib/models/user";
 // import VerificationModel from "@/lib/models/verification";
 // import { SignupSuccessTemplate } from "@/components/signup-success-template";
@@ -8,7 +9,11 @@ import User from "@/lib/models/user";
 
 connectDB();
 
+// Création de compte depuis l'admin : réservée aux administrateurs. Les clients s'inscrivent sur la boutique, qui a ses propres routes.
 export async function POST(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   const data = await req.json();
   const { phone, email } = data;
   const isUserAlreadyEmailExist = await User.findOne({

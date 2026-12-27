@@ -1,17 +1,13 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import Order from "@/lib/models/order";
-import { options } from "@/app/api/auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
 
 await connectDB();
 
 export async function GET(req: Request) {
-  const session = await getServerSession(options);
-
-  if (!session || !session.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   try {
     const { searchParams } = new URL(req.url);

@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/db/dbase";
-import { denyUnlessAdmin, json, serverError } from "@/lib/whatsapp-orders/access";
+import { denyUnlessAdmin, json } from "@/lib/admin-guard";
+import { serverError } from "@/lib/whatsapp-orders/access";
 import { isStatus } from "@/lib/whatsapp-orders/rules";
 import { listOrders } from "@/lib/whatsapp-orders/store";
 

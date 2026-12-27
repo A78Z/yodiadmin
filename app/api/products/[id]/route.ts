@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
 import Product from "@/lib/models/product";
-import { getServerSession } from "next-auth";
-import { options } from "../../auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 
 connectDB();
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const { id } = await params;
     const product = await Product.findById(id);
 
@@ -37,12 +34,10 @@ export async function PUT(
   req: Request,
   { params }: { params: { id: string } }
 ) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const { id } = await params;
     const data = await req.json();
  
@@ -76,12 +71,10 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const { id } = await params;
     const product = await Product.findByIdAndDelete(id);
 

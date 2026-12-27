@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import Order from "@/lib/models/order";
-import { options } from "@/app/api/auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
 import { ORDER_STATUS } from "@/lib/constants";
 
@@ -11,12 +10,10 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const { id: orderId } = await params;
-  const session = await getServerSession(options);
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
-  if (!session || !session.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
+  const { id: orderId } = await params;
 
   try {
     const { status } = await request.json();
@@ -65,12 +62,10 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const { id } = await params;
-  const session = await getServerSession(options);
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
-  if (!session || !session.user?.email) {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
+  const { id } = await params;
 
   try {
     const order = await Order.findByIdAndDelete(id);

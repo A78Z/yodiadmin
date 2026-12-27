@@ -3,6 +3,7 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
 import { connectDB } from "@/lib/db/dbase";
+import { isAdminEmail } from "@/lib/admin-access";
 
 connectDB();
 
@@ -40,6 +41,12 @@ export const options: NextAuthOptions = {
           );
           if (!isPasswordCorrect) {
             throw new Error("Mot de passe incorrect");
+          }
+          // Après le mot de passe, pour ne pas révéler quelles adresses sont administrateurs.
+          if (!isAdminEmail(isUserExist.email)) {
+            throw new Error(
+              "Vous n'êtes pas autorisé à accéder à cette application"
+            );
           }
 
           return {

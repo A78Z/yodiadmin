@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import Currency from "@/lib/models/currency";
 import { connectDB } from "@/lib/db/dbase";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 
 await connectDB();
 
 export async function POST(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   const { name, rate } = await req.json();
 
   try {
@@ -20,6 +24,9 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const currency = await Currency.findOne().select("_id name rate");
     return NextResponse.json(currency, { status: 200 });

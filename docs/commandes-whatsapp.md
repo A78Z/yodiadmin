@@ -12,7 +12,7 @@ Page `/dashboard/whatsapp`. Les demandes viennent de la boutique (collection `wh
 
 ## Accès
 
-Les comptes sont partagés avec la boutique et n'ont pas de rôle. La page et ses API exigent donc une adresse présente dans `ADMIN_EMAILS` (variable serveur, séparée par des virgules, majuscules respectées). Sans cette variable, l'accès est fermé.
+Les comptes sont partagés avec la boutique et n'ont pas de rôle. Tout l'admin exige donc une adresse présente dans `ADMIN_EMAILS` (variable serveur, séparée par des virgules, majuscules respectées). Sans cette variable, l'accès est fermé. Voir `docs/acces-administrateurs.md`.
 
 **À régler avant la mise en production :** `ADMIN_EMAILS`, portée Production.
 

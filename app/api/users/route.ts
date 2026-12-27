@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
-import { getServerSession } from "next-auth";
-import { options } from "../auth/[...nextauth]/option";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import UserModel from "@/lib/models/user";
 
 connectDB();
 
 export async function GET(request: Request) {
-  try {
-    const isAuthentication = await getServerSession(options);
-    if (!isAuthentication) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");

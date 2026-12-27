@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { createHash } from "node:crypto";
 import { head } from "@vercel/blob";
 import { connectDB } from "@/lib/db/dbase";
+import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { canManageGallery, galleryStorageReady } from "@/lib/gallery/access";
 import { COLLECTION, isGalleryPreview, MAX_IMAGE, MAX_VIDEO, sameOrigin, validBlobUrl } from "@/lib/gallery/policy";
 
@@ -12,6 +13,8 @@ async function collection() {
   return mongoose.connection.db.collection(COLLECTION);
 }
 async function permitted() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
   if (!isGalleryPreview(process.env)) return response({ error: "Indisponible" }, 404);
   if (!await canManageGallery()) return response({ error: "La galerie est réservée aux administrateurs autorisés pour la Preview." }, 403);
   return null;

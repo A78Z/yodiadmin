@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/db/dbase";
 import { sameOrigin } from "@/lib/gallery/policy";
-import { denyUnlessAdmin, json, serverError } from "@/lib/whatsapp-orders/access";
+import { denyUnlessAdmin, json } from "@/lib/admin-guard";
+import { serverError } from "@/lib/whatsapp-orders/access";
 import { MAX_SHIPPING, isOrderId, isShippingCost, isStatus } from "@/lib/whatsapp-orders/rules";
 import { changeStatus, setShippingCost } from "@/lib/whatsapp-orders/store";
 

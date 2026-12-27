@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/whatsapp-orders/access";
+import { isAdmin } from "@/lib/admin-guard";
 import { WhatsAppOrders } from "./whatsapp-orders";
 
 export const dynamic = "force-dynamic";
