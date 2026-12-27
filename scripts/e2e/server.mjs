@@ -1,5 +1,5 @@
 // Lance l'admin sur une base MongoDB en mémoire : aucune donnée réelle, aucun SMS, aucun envoi de fichier.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 
@@ -20,8 +20,9 @@ export function testEnv(mongoUri, port, extra = {}) {
   };
 }
 
-export function build(env) {
-  const { status } = spawnSync(process.execPath, [NEXT, 'build'], { env, stdio: 'inherit' });
+// Sans bloquer ce processus : il doit continuer à lire la sortie de la base en mémoire.
+export async function build(env) {
+  const [status] = await once(spawn(process.execPath, [NEXT, 'build'], { env, stdio: 'inherit' }), 'exit');
   if (status !== 0) throw new Error('Le build a échoué');
 }
 

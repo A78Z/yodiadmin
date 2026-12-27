@@ -82,7 +82,7 @@ before(async () => {
   sms = createServer((request, response) => response.setHeader('Content-Type', 'application/json').end('{"success":true}')).listen(0, '127.0.0.1');
   await once(sms, 'listening');
   const uri = mongo.getUri('admin_e2e');
-  build(testEnv(uri, 3000));
+  await build(testEnv(uri, 3000));
   const common = { AXIOMTEXT_API_URL: `http://127.0.0.1:${sms.address().port}/` };
   const gallery = { ...common, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'refonte' };
   [admin, closed, preview, otherGallery] = await Promise.all([
