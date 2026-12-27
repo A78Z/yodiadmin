@@ -28,6 +28,7 @@ import { CurrencyEditDialog } from "@/components/currency-edit-dialog";
 import { Button } from "@/components/ui/button";
 import { Coins } from "lucide-react";
 import { toast } from "sonner";
+import { WhatsAppSales } from "@/components/whatsapp-sales";
 
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -241,6 +242,7 @@ export default function DashboardPage() {
         <div className="admin-stats">
           {statCards.map(renderStatCard)}
         </div>
+        <WhatsAppSales />
 
         <div>
           <ChartAreaInteractive />

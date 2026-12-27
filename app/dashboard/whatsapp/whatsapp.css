@@ -1,0 +1,32 @@
+/* Commandes WhatsApp : une carte par commande, pensée d'abord pour le téléphone. */
+.wa-list { display:grid; gap:16px; }
+.wa-card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px; display:grid; gap:16px; }
+.wa-head { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:12px; color:var(--muted-foreground); }
+.wa-body { display:grid; gap:16px; min-width:0; }
+.wa-client, .wa-amounts { min-width:0; display:grid; gap:8px; align-content:start; font-size:14px; overflow-wrap:anywhere; }
+.wa-client p { display:flex; gap:8px; line-height:1.5; }
+.wa-client p svg { width:16px; height:16px; flex:none; margin-top:3px; color:var(--muted-foreground); }
+.wa-client .wa-name { font-weight:500; }
+.wa-client .wa-phone { font-size:17px; font-variant-numeric:tabular-nums; }
+.wa-contact { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
+.wa-amounts { border-top:1px solid var(--border); padding-top:16px; }
+.wa-amounts ul { display:grid; gap:8px; }
+.wa-amounts li, .wa-row { display:flex; justify-content:space-between; gap:16px; }
+.wa-amounts li span:last-child, .wa-row span:last-child, .wa-row strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wa-shipping { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; }
+.wa-shipping label { grid-column:1/-1; font-size:12px; color:var(--muted-foreground); }
+.wa-total { align-items:baseline; border-top:1px solid var(--border); padding-top:10px; }
+.wa-total strong { font-size:20px; font-weight:500; }
+.wa-actions { display:grid; gap:10px; }
+.wa-actions p { font-size:12px; color:var(--muted-foreground); }
+.wa-notice { border:1px dashed var(--border); border-radius:14px; padding:32px 16px; text-align:center; font-size:14px; color:var(--muted-foreground); }
+/* Cible tactile confortable, et 16px pour éviter le zoom automatique d'iOS dans les champs. */
+body .wa-card [data-slot=button] { min-height:44px; }
+@media(max-width:600px) { body[data-admin-refonte] :is(.wa-card,.admin-filters) input { font-size:16px; } }
+@media(min-width:768px) {
+  .wa-card { padding:20px 24px; }
+  .wa-body { grid-template-columns:1fr 1fr; gap:32px; }
+  .wa-contact { justify-content:start; grid-template-columns:repeat(2,150px); }
+  .wa-amounts { border-top:0; padding-top:0; }
+  .wa-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+}

@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import Order from "@/lib/models/order";
 import { options } from "@/app/api/auth/[...nextauth]/option";
 import { connectDB } from "@/lib/db/dbase";
+import { isAdmin } from "@/lib/whatsapp-orders/access";
+import { mergeMonthlyStats, monthlySales } from "@/lib/whatsapp-orders/store";
 
 await connectDB();
 
@@ -85,9 +87,12 @@ export async function GET() {
       totalAmount: stat.totalAmount
     }));
 
+    // Les demandes WhatsApp ne comptent qu'une fois livrées et payées.
+    const whatsappSales = await isAdmin() ? await monthlySales(sixMonthsAgo) : [];
+
     return NextResponse.json({
       statusStats: normalizedStatusStats,
-      monthlyStats: normalizedMonthlyStats,
+      monthlyStats: mergeMonthlyStats(normalizedMonthlyStats, whatsappSales),
       shippingZoneStats: normalizedShippingZoneStats
     });
   } catch (error) {

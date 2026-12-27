@@ -87,3 +87,8 @@ body[data-admin-refonte] .admin-order-dialog span { overflow-wrap:anywhere; }
   body[data-admin-refonte] .admin-pagination { padding-inline:0; }
   body[data-admin-refonte] .admin-pagination > div:last-child { flex-wrap:wrap; gap:8px; }
 }
+
+/* Commandes WhatsApp : compteur du menu et ligne des ventes du tableau de bord. */
+body .admin-nav-badge { top:50%; right:10px; transform:translateY(-50%); height:22px; min-width:22px; padding:0 6px; border-radius:999px; background:#80513f; color:#fff !important; border:1px solid #fff; }
+.admin-whatsapp-sales { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; min-height:44px; padding:16px 24px; border:1px solid var(--border); border-radius:18px; background:var(--card); font-size:13px; }
+.admin-whatsapp-sales strong { font-weight:500; font-variant-numeric:tabular-nums; }

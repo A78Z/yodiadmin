@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  IconBrandWhatsapp,
   IconCamera,
   IconFileAi,
   IconFileDescription,
@@ -23,9 +24,11 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
+import { useWhatsAppSummary } from "@/hooks/use-whatsapp-summary";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession();
+  const whatsapp = useWhatsAppSummary();
 
   const data = {
     user: {
@@ -34,6 +37,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       avatar: "/default-user.png",
     },
     navMain: [
+      {
+        title: "Commandes WhatsApp",
+        url: "/dashboard/whatsapp",
+        icon: IconBrandWhatsapp,
+        badge: whatsapp?.pending,
+      },
       ...(process.env.NEXT_PUBLIC_GALLERY_PREVIEW === "1" ? [{ title: "Galerie du site", url: "/dashboard/gallery", icon: IconCamera }] : []),
       {
         title: "Produits",

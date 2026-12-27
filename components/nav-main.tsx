@@ -6,6 +6,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
@@ -18,6 +19,7 @@ export function NavMain({
     title: string;
     url: string;
     icon?: Icon;
+    badge?: number;
   }[];
 }) {
   const pathname = usePathname();
@@ -47,8 +49,10 @@ export function NavMain({
                 <Link href={item.url} aria-current={pathname === item.url || pathname.startsWith(`${item.url}/`) ? "page" : undefined}>
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>
+                  {!!item.badge && <span className="sr-only">, {item.badge} à confirmer</span>}
                 </Link>
               </SidebarMenuButton>
+              {!!item.badge && <SidebarMenuBadge aria-hidden="true" className="admin-nav-badge">{item.badge > 99 ? "99+" : item.badge}</SidebarMenuBadge>}
             </SidebarMenuItem>
           ))}
         </SidebarMenu>

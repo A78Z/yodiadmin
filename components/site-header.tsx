@@ -18,7 +18,7 @@ import { LogOut, ArrowUpRight } from "lucide-react";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const section = pathname.includes("/products") ? "Catalogue" : pathname.includes("/clients") ? "Clients" : pathname.includes("/gallery") ? "Galerie" : "Vue d’ensemble";
+  const section = pathname.includes("/products") ? "Catalogue" : pathname.includes("/clients") ? "Clients" : pathname.includes("/whatsapp") ? "Commandes WhatsApp" : pathname.includes("/gallery") ? "Galerie" : "Vue d’ensemble";
   const { data: session } = useSession();
 
   const handleLogout = async () => {
