@@ -353,3 +353,7 @@ button:disabled { cursor:default; }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+
+/* Le montant du mois tient toujours sur une ligne, même avec un million : sa taille suit la largeur de la case. */
+.chiffre-principal { container-type:inline-size; }
+.chiffre-principal strong { white-space:nowrap; font-size:min(3.4rem,12.4cqi); }
