@@ -14,3 +14,4 @@
 2026-12-29 · design : une seule feuille, components/admin-refonte.css (charte Yodi, Fraunces et DM Sans) ; boutons de 44 px au moins, tableaux en cartes sur téléphone
 2026-12-29 · suppression : jamais en accès direct, toujours dans le menu « … » avec confirmation
 2026-12-29 · photos de produits : servies par /api/products/[id]/image, jamais en base64 dans les listes
+2026-12-29 · nettoyage : 35 fichiers de l'ancien design retirés (aucun import) ; lib/models/newsletter.ts gardé, c'est un modèle de données
