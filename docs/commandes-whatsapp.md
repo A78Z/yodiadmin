@@ -1,12 +1,14 @@
 # Commandes WhatsApp
 
-Page `/dashboard/whatsapp`. Les demandes viennent de la boutique (collection `whatsapp_requests`), qui n'écrit que le statut `whatsapp_a_confirmer`.
+Page `/dashboard/whatsapp`, onglet « WhatsApp ». L'onglet « Historique » garde les anciennes commandes passées avec un compte (collection `orders`) ; elles ne comptent pas dans le tableau de bord. Les demandes viennent de la boutique (collection `whatsapp_requests`), qui n'écrit que le statut `whatsapp_a_confirmer`.
 
 ## Règles
 
 - Statuts : À confirmer → Confirmée → Livrée et payée, ou Annulée. Retours en arrière possibles pour corriger une erreur.
 - Total = `productsTotal` + `shippingCost`, recalculé à chaque lecture. Montants en FCFA.
-- Ventes : seul `whatsapp_livree_payee` compte (ligne du tableau de bord et graphique mensuel, à la date de création comme les autres commandes).
+- Tableau de bord (`lib/whatsapp-orders/dashboard.ts`) : tous les chiffres viennent des commandes WhatsApp. « Encaissé » et la courbe ne comptent que `whatsapp_livree_payee`, à la date du paiement.
+- Devise : FCFA ou USD, simple affichage. Le taux se règle dans le menu du compte ; la boutique utilise le même. Une ancienne commande garde le taux enregistré avec elle (`lib/money.ts`).
+- Clients : regroupés par numéro de téléphone (`lib/clients.ts`).
 - Les frais de livraison doivent être indiqués (0 si offerts) avant « Livrée et payée ».
 - Stock : même règle que le paiement à la livraison de la boutique (`lib/checkout-products.ts`). Le stock est vérifié à la confirmation et n'est jamais décompté automatiquement ; il se met à jour à la main dans « Produits ».
 

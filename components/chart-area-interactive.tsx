@@ -1,258 +1,101 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
-import { useIsMobile } from "@/hooks/use-mobile"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/components/ui/toggle-group"
-import { useEffect, useState } from "react"
-import { formatCurrency } from "@/lib/utils"
+import { frenchDate } from "@/lib/french-date";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useAdmin } from "@/components/admin-context";
+import { niceTicks } from "@/lib/chart";
+import { plural } from "@/lib/plural";
+import type { Period, Point } from "@/lib/whatsapp-orders/dashboard";
 
-interface MonthlyStats {
-  month: string
-  count: number
-  totalAmount: number
-}
+const HEIGHT = 280;
+const MARGIN = { top: 14, right: 14, bottom: 34, left: 58 };
+const day = (value: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => frenchDate(`${value}T00:00:00Z`, { timeZone: "UTC", ...options });
+const label = (point: Point) => point.start === point.end ? day(point.start, { weekday: "long", day: "numeric", month: "long" }) : `Du ${day(point.start)} au ${day(point.end)}`;
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (active && payload && payload.length) {
-    const [year, month] = label.split('-')
-    const date = new Date(parseInt(year), parseInt(month) - 1)
-    const monthName = date.toLocaleString('fr-FR', { month: 'long' })
-    const yearStr = date.getFullYear()
-
-    return (
-      <div className="rounded-lg border bg-white p-3 shadow-sm">
-        <div className="mb-2 font-medium text-gray-900">
-          {monthName} {yearStr}
-        </div>
-        <div className="space-y-1">
-          {payload.map((entry: any, index: number) => (
-            <div key={index} className="flex items-center gap-2">
-              <div
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: entry.color }}
-              />
-              <span className="text-sm text-gray-600">
-                {entry.name === "Montant total"
-                  ? `${entry.name}: ${formatCurrency(entry.value)}`
-                  : `${entry.name}: ${entry.value}`}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-  return null
-}
-
-export function ChartAreaInteractive() {
-  const isMobile = useIsMobile()
-  const [timeRange, setTimeRange] = React.useState("90d")
-  const [monthlyStats, setMonthlyStats] = useState<MonthlyStats[]>([])
-  const [loading, setLoading] = useState(true)
+// Courbe des ventes encaissées. Dessinée en SVG : une seule série, donc pas de légende, le titre suffit.
+export function SalesChart({ series, period }: { series: Point[]; period: Period }) {
+  const { money, currency, rate } = useAdmin();
+  const total = series.reduce((sum, point) => sum + point.amount, 0);
+  const empty = total === 0;
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const [seen, setSeen] = useState(false); // la courbe se dessine quand on la voit, pas avant
 
   useEffect(() => {
-    if (isMobile) {
-      setTimeRange("7d")
-    }
-  }, [isMobile])
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    const visible = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); visible.disconnect(); } }, { threshold: 0.3 });
+    if (box.current) { observer.observe(box.current); visible.observe(box.current); }
+    return () => { observer.disconnect(); visible.disconnect(); };
+  }, [empty]);
+  useEffect(() => setActive(null), [period]);
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await fetch("/api/orders/stats")
-        if (!response.ok) throw new Error("Erreur lors de la récupération des statistiques")
-        const data = await response.json()
-        setMonthlyStats(data.monthlyStats)
-      } catch (error) {
-        console.error("Erreur:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
+  const count = series.reduce((sum, point) => sum + point.count, 0);
 
-    fetchStats()
-  }, [])
+  const divisor = currency === "USD" && rate ? rate.rate : 1;
+  const ticks = niceTicks(Math.max(...series.map(({ amount }) => amount)) / divisor);
+  const top = ticks[ticks.length - 1] || 1;
+  const innerWidth = Math.max(0, width - MARGIN.left - MARGIN.right);
+  const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const x = (index: number) => MARGIN.left + (index / (series.length - 1)) * innerWidth;
+  const y = (value: number) => MARGIN.top + innerHeight * (1 - value / top);
+  const line = series.map(({ amount }, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(amount / divisor).toFixed(1)}`).join("");
+  const every = Math.max(1, Math.ceil(series.length / Math.max(2, Math.floor(innerWidth / 84))));
+  const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+  const point = active === null ? null : series[active];
 
-  const filteredData = monthlyStats.filter((item) => {
-    const date = new Date(item.month)
-    const referenceDate = new Date()
-    let daysToSubtract = 90
-    if (timeRange === "30d") {
-      daysToSubtract = 30
-    } else if (timeRange === "7d") {
-      daysToSubtract = 7
-    }
-    const startDate = new Date(referenceDate)
-    startDate.setDate(startDate.getDate() - daysToSubtract)
-    return date >= startDate
-  })
+  const locate = (event: PointerEvent<SVGSVGElement>) => {
+    const position = event.clientX - event.currentTarget.getBoundingClientRect().left - MARGIN.left;
+    setActive(Math.min(series.length - 1, Math.max(0, Math.round((position / innerWidth) * (series.length - 1)))));
+  };
+  const move = (event: KeyboardEvent) => {
+    const last = series.length - 1;
+    const next = { ArrowRight: Math.min(last, (active ?? -1) + 1), ArrowLeft: Math.max(0, (active ?? last + 1) - 1), Home: 0, End: last }[event.key];
+    if (next !== undefined) { event.preventDefault(); setActive(next); }
+    if (event.key === "Escape") setActive(null);
+  };
 
-  const chartConfig = {
-    orders: {
-      label: "Commandes",
-    },
-    count: {
-      label: "Nombre de commandes",
-      color: "var(--primary)",
-    },
-    totalAmount: {
-      label: "Montant total",
-      color: "var(--primary)",
-    },
-  } satisfies ChartConfig
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Statistiques des commandes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[300px] w-full animate-pulse bg-gray-100" />
-        </CardContent>
-      </Card>
-    )
-  }
+  if (empty) return <div className="vide"><p>Aucune vente encaissée sur cette période. Une commande compte dès qu’elle passe à « Livrée et payée ».</p></div>;
 
   return (
-    <Card className="@container/card">
-      <CardHeader>
-        <CardTitle>Statistiques des commandes</CardTitle>
-        <CardDescription>
-          <span className="hidden @[540px]/card:block">
-            Total des 3 derniers mois
-          </span>
-          <span className="@[540px]/card:hidden">3 derniers mois</span>
-        </CardDescription>
-        <CardAction>
-          <ToggleGroup
-            type="single"
-            value={timeRange}
-            onValueChange={setTimeRange}
-            variant="outline"
-            className="hidden *:data-[slot=toggle-group-item]:!px-4 @[767px]/card:flex"
-          >
-            <ToggleGroupItem value="90d">3 derniers mois</ToggleGroupItem>
-            <ToggleGroupItem value="30d">30 derniers jours</ToggleGroupItem>
-            <ToggleGroupItem value="7d">7 derniers jours</ToggleGroupItem>
-          </ToggleGroup>
-          <Select value={timeRange} onValueChange={setTimeRange}>
-            <SelectTrigger
-              className="flex w-40 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate @[767px]/card:hidden"
-              size="sm"
-              aria-label="Période des statistiques"
-            >
-              <SelectValue placeholder="3 derniers mois" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl">
-              <SelectItem value="90d" className="rounded-lg">
-                3 derniers mois
-              </SelectItem>
-              <SelectItem value="30d" className="rounded-lg">
-                30 derniers jours
-              </SelectItem>
-              <SelectItem value="7d" className="rounded-lg">
-                7 derniers jours
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
-        {filteredData.length === 0 ? <div className="admin-chart-empty" role="status"><span>Votre activité prend place ici.</span><p>Aucune commande sur cette période. Les prochaines apparaîtront dans ce graphique.</p></div> : <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-[250px] w-full"
-        >
-          <AreaChart data={filteredData}>
-            <defs>
-              <linearGradient id="fillCount" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--color-count)"
-                  stopOpacity={1.0}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--color-count)"
-                  stopOpacity={0.1}
-                />
-              </linearGradient>
-              <linearGradient id="fillAmount" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--color-amount)"
-                  stopOpacity={0.8}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--color-amount)"
-                  stopOpacity={0.1}
-                />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey="month"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={32}
-              tickFormatter={(value) => {
-                const [year, month] = value.split('-')
-                const date = new Date(parseInt(year), parseInt(month) - 1)
-                return date.toLocaleString('fr-FR', { month: 'short' })
-              }}
-            />
-            <ChartTooltip
-              cursor={false}
-              defaultIndex={isMobile ? -1 : 10}
-              content={<CustomTooltip />}
-            />
-            <Area
-              dataKey="count"
-              type="natural"
-              fill="url(#fillCount)"
-              stroke="var(--color-count)"
-              stackId="a"
-              name="Nombre de commandes"
-            />
-            <Area
-              dataKey="totalAmount"
-              type="natural"
-              fill="url(#fillAmount)"
-              stroke="var(--color-amount)"
-              stackId="a"
-              name="Montant total"
-            />
-          </AreaChart>
-        </ChartContainer>}
-      </CardContent>
-    </Card>
-  )
+    <>
+      <p className="graphe-total"><strong>{money(total)}</strong> <span>{plural(count, "vente encaissée", "ventes encaissées")}</span></p>
+      <div ref={box} className="graphe" tabIndex={0} role="group" aria-label="Courbe des ventes. Utilisez les flèches gauche et droite pour lire chaque point." onKeyDown={move} onBlur={() => setActive(null)}>
+        {width > 0 && (
+          <svg width={width} height={HEIGHT} aria-hidden="true" onPointerDown={locate} onPointerMove={locate} onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }}>
+            {ticks.map(tick => (
+              <g key={tick}>
+                <line className={tick ? "graphe-grille" : "graphe-base"} x1={MARGIN.left} x2={width - MARGIN.right} y1={y(tick)} y2={y(tick)} />
+                <text x={MARGIN.left - 10} y={y(tick)} dy="0.35em" textAnchor="end">{compact.format(tick)}</text>
+              </g>
+            ))}
+            {series.map(({ start }, index) => (series.length - 1 - index) % every === 0 && (
+              <text key={start} x={x(index)} y={HEIGHT - 8} textAnchor={index === series.length - 1 ? "end" : index === 0 ? "start" : "middle"}>{day(start)}</text>
+            ))}
+            {/* La clé relance le dessin quand la période change, pas à chaque survol. */}
+            {seen && <g key={period}>
+              <path className="graphe-aire" d={`${line}L${x(series.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} />
+              <path className="graphe-ligne" d={line} pathLength={1} />
+            </g>}
+            {point && active !== null && <>
+              <line className="graphe-repere" x1={x(active)} x2={x(active)} y1={MARGIN.top} y2={y(0)} />
+              <circle className="graphe-point" cx={x(active)} cy={y(point.amount / divisor)} r={6} />
+            </>}
+          </svg>
+        )}
+        {point && active !== null && (
+          <div className="bulle" role="status" style={{ left: Math.min(Math.max(x(active), 100), width - 100) }}>
+            <strong>{money(point.amount)}</strong><span>{plural(point.count, "vente")}</span><span>{label(point)}</span>
+          </div>
+        )}
+      </div>
+      <details className="details">
+        <summary>Voir les chiffres</summary>
+        <table className="tableau">
+          <thead><tr><th scope="col">Date</th><th scope="col">Ventes</th><th scope="col">Montant</th></tr></thead>
+          <tbody>{series.filter(({ count }) => count > 0).reverse().map(item => <tr key={item.start}><td data-titre="Date">{label(item)}</td><td data-titre="Ventes">{item.count}</td><td data-titre="Montant">{money(item.amount)}</td></tr>)}</tbody>
+        </table>
+      </details>
+    </>
+  );
 }

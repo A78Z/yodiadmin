@@ -9,3 +9,8 @@
 2026-12-27 · accès : TOUTES les pages et API exigent `ADMIN_EMAILS` (lib/admin-guard.ts), contrôlé à chaque requête car les sessions durent 30 jours ; toute nouvelle route commence par `denyUnlessAdmin()`
 2026-12-27 · inscription : `auth/register` de l'admin réservée aux administrateurs, car la boutique a ses propres routes
 2026-12-27 · tests : `npm run test:e2e` compile et essaie chaque route et page (base en mémoire, faux service SMS)
+2026-12-29 · montants : tout calcul se fait en FCFA, la conversion n'arrive qu'à l'affichage (lib/money.ts) ; une ancienne commande garde son propre taux
+2026-12-29 · tableau de bord : tous les chiffres viennent des commandes WhatsApp ; « encaissé » compte les commandes livrées et payées, à la date du paiement
+2026-12-29 · design : une seule feuille, components/admin-refonte.css (charte Yodi, Fraunces et DM Sans) ; boutons de 44 px au moins, tableaux en cartes sur téléphone
+2026-12-29 · suppression : jamais en accès direct, toujours dans le menu « … » avec confirmation
+2026-12-29 · photos de produits : servies par /api/products/[id]/image, jamais en base64 dans les listes

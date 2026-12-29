@@ -16,12 +16,14 @@ const id = letter => letter.repeat(24);
 const oid = letter => new mongoose.Types.ObjectId(id(letter));
 const UUID = '11111111-1111-4111-8111-111111111111';
 const productBody = { title: 'Savon fictif', price: 1000, category: 'savon', imageUrl: '/x.png', stock: 1, sku: 'NOUVEAU' };
+const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const newUser = { firstname: 'Awa', lastname: 'Démo', email: 'nouveau@yodi-demo.test', phone: '+221770000099', address: 'Fictif', city: 'Dakar' };
 
 // Pour chaque route : l'adresse, le corps envoyé, et la réponse attendue pour un administrateur (200 par défaut).
 const calls = {
   'POST /api/auth/register': { body: { phone: newUser.phone, email: newUser.email } },
   'POST /api/auth/register/verify': { body: { data: { ...newUser, password: PASSWORD, code: '1234' } } },
+  'GET /api/clients': {},
   'GET /api/currency': {},
   'POST /api/currency': { body: { name: 'EUR', rate: 2 }, ok: 201 },
   'PUT /api/currency/[currencyId]': { url: `/api/currency/${id('c')}`, body: { rate: 3 } },
@@ -32,16 +34,19 @@ const calls = {
   'POST /api/gallery/upload': { preview: true, body: {}, ok: 503 },
   'GET /api/orders': {},
   'GET /api/orders/stats': {},
+  'GET /api/orders/[id]/image': { url: `/api/orders/${id('d')}/image?ligne=0` },
   'PATCH /api/orders/[id]': { url: `/api/orders/${id('d')}`, body: { status: 'delivered' } },
   'DELETE /api/orders/[id]': { url: `/api/orders/${id('d')}` },
   'GET /api/products': {},
   'POST /api/products': { body: productBody, ok: 201 },
   'GET /api/products/[id]': { url: `/api/products/${id('a')}` },
+  'GET /api/products/[id]/image': { url: `/api/products/${id('a')}/image` },
   'PUT /api/products/[id]': { url: `/api/products/${id('a')}`, body: { price: 1 } },
   'DELETE /api/products/[id]': { url: `/api/products/${id('a')}` },
   'GET /api/users': {},
   'DELETE /api/users/[id]': { url: `/api/users/${id('e')}` },
   'GET /api/whatsapp-orders': {},
+  'GET /api/whatsapp-orders/dashboard': {},
   'GET /api/whatsapp-orders/summary': {},
   'PATCH /api/whatsapp-orders/[id]': { url: `/api/whatsapp-orders/${UUID}`, body: { shippingCost: 500 } },
 };
@@ -100,9 +105,9 @@ beforeEach(async () => {
   for (const db of databases()) {
     for (const { name } of await db.listCollections().toArray()) await db.collection(name).deleteMany({});
     await db.collection('users').insertMany([[oid('b'), ADMIN], [oid('e'), CUSTOMER]].map(([_id, email], n) => ({ ...newUser, _id, email, phone: `+22177000000${n}`, password: passwordHash })));
-    await db.collection('products').insertOne({ ...productBody, _id: oid('a'), sku: 'ANCIEN' });
+    await db.collection('products').insertOne({ ...productBody, _id: oid('a'), sku: 'ANCIEN', imageUrl: PHOTO });
     await db.collection('currencies').insertOne({ _id: oid('c'), name: 'USD', rate: 1 });
-    await db.collection('orders').insertOne({ _id: oid('d'), userId: id('e'), products: [], shippingCost: 0, total: 1000, paymentMethod: 'cod', status: 'pending', createdAt: new Date() });
+    await db.collection('orders').insertOne({ _id: oid('d'), userId: id('e'), products: [{ title: 'Savon', price: 1000, quantity: 1, imageUrl: PHOTO, description: 'longue' }], shippingInfo: { firstname: 'Awa', lastname: 'Diop', phone: '77 000 00 01' }, shippingCost: 0, total: 1000, paymentMethod: 'cod', status: 'pending', createdAt: new Date() });
     await db.collection('whatsapp_requests').insertOne({ _id: UUID, status: 'whatsapp_a_confirmer', phone: '+221770000001', address: 'Fictif', deliveryCountry: 'Sénégal', products: [], productsTotal: 1000, shippingCost: null, createdAt: new Date(), updatedAt: new Date() });
     await db.collection('yodi_gallery_preview_refonte').insertOne({ _id: oid('f'), kind: 'photo', published: true, createdAt: new Date() });
   }
@@ -144,6 +149,47 @@ test('connexion : client refusé même avec le bon mot de passe, administrateur 
   const owner = await signIn(admin, ADMIN, PASSWORD);
   assert.equal(owner.status, 200); assert.ok(owner.session);
   assert.equal((await call(admin, 'GET /api/users', owner.session)).status, 200);
+});
+test('compte administrateur : jamais supprimé depuis la page Clients', async () => {
+  const response = await fetch(`${admin.url}/api/users/${id('b')}`, { method: 'DELETE', headers: { origin: admin.url, cookie: await cookie(ADMIN) } });
+  assert.equal(response.status, 409);
+  assert.ok(await databases()[0].collection('users').findOne({ _id: oid('b') }));
+});
+test('taux : un taux impossible est refusé, la boutique garde l’ancien', async () => {
+  for (const rate of [0, -1, '3', null]) assert.equal((await fetch(`${admin.url}/api/currency/${id('c')}`, { method: 'PUT', body: JSON.stringify({ rate, name: 'x' }), headers: { 'Content-Type': 'application/json', cookie: await cookie(ADMIN) } })).status, 400);
+  assert.deepEqual(await databases()[0].collection('currencies').findOne({ _id: oid('c') }), { _id: oid('c'), name: 'USD', rate: 1 });
+});
+test('produit : la modification garde la photo, et la liste ne la transporte pas', async () => {
+  const headers = { 'Content-Type': 'application/json', cookie: await cookie(ADMIN) };
+  assert.equal((await fetch(`${admin.url}/api/products/${id('a')}`, { method: 'PUT', body: JSON.stringify({ price: 2000 }), headers })).status, 200);
+  const stored = await databases()[0].collection('products').findOne({ _id: oid('a') });
+  assert.deepEqual([stored.price, stored.imageUrl], [2000, PHOTO]);
+  const { products } = await (await fetch(`${admin.url}/api/products`, { headers })).json();
+  assert.match(products[0].imageUrl, /^\/api\/products\/a{24}\/image\?v=\d+$/);
+  assert.equal((await fetch(admin.url + products[0].imageUrl, { headers })).headers.get('content-type'), 'image/webp');
+});
+test('anciennes commandes : nom complet, numéro collé, photo par adresse', async () => {
+  const headers = { cookie: await cookie(ADMIN) };
+  const find = async search => (await (await fetch(`${admin.url}/api/orders?${new URLSearchParams({ search })}`, { headers })).json()).orders;
+  for (const search of ['awa diop', 'Diop Awa', '770000001', '77 000 00 01', 'dddddd']) assert.equal((await find(search)).length, 1, search);
+  for (const search of ['awa ndiaye', '.*', '780000001']) assert.equal((await find(search)).length, 0, search);
+  const [line] = (await find('awa'))[0].products;
+  assert.deepEqual([line.imageUrl, line.title, 'description' in line], [`/api/orders/${id('d')}/image?ligne=0`, 'Savon', false]);
+  assert.equal((await fetch(admin.url + line.imageUrl, { headers })).headers.get('content-type'), 'image/webp');
+  assert.equal((await fetch(`${admin.url}/api/orders/${id('d')}/image?ligne=9`, { headers })).status, 404);
+});
+test('listes : une page qui n’existe plus renvoie la dernière', async () => {
+  const headers = { cookie: await cookie(ADMIN) };
+  const products = await (await fetch(`${admin.url}/api/products?page=2`, { headers })).json();
+  assert.deepEqual([products.products.length, products.pagination.page], [1, 1]);
+  const orders = await (await fetch(`${admin.url}/api/orders?page=9`, { headers })).json();
+  assert.deepEqual([orders.orders.length, orders.pagination.page], [1, 1]);
+});
+test('taux : enregistrer sans connaître l’ancien ne crée jamais un second taux', async () => {
+  const response = await fetch(`${admin.url}/api/currency`, { method: 'POST', body: JSON.stringify({ name: 'dollar', rate: 600 }), headers: { 'Content-Type': 'application/json', cookie: await cookie(ADMIN) } });
+  assert.equal(response.status, 201);
+  const all = await databases()[0].collection('currencies').find().toArray();
+  assert.deepEqual(all.map(({ name, rate }) => [name, rate]), [['USD', 600]]);
 });
 test('pages : anonyme et client renvoyés à la connexion sans boucle, administrateur accepté', async () => {
   assert.ok(pages.length >= 5);

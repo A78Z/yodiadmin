@@ -1,85 +1,53 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useState } from "react";
 import { signOut, useSession } from "next-auth/react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { ArrowUpRight, Coins, LogOut } from "lucide-react";
+import { useAdmin } from "@/components/admin-context";
+import { CurrencyEditDialog } from "@/components/currency-edit-dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, ArrowUpRight } from "lucide-react";
 
-export function SiteHeader() {
-  const pathname = usePathname();
-  const section = pathname.includes("/products") ? "Catalogue" : pathname.includes("/clients") ? "Clients" : pathname.includes("/whatsapp") ? "Commandes WhatsApp" : pathname.includes("/gallery") ? "Galerie" : "Vue d’ensemble";
-  const { data: session } = useSession();
+const CURRENCIES = [["XOF", "FCFA"], ["USD", "USD"]] as const;
 
-  const handleLogout = async () => {
-    await signOut();
-  };
-
+export function CurrencySwitch() {
+  const { currency, setCurrency, rate } = useAdmin();
   return (
-    <header className="admin-header">
-        <SidebarTrigger className="md:hidden" aria-label="Ouvrir la navigation" />
-        <div className="admin-header-title">Espace de gestion <span aria-hidden="true"> / </span> <strong>{section}</strong></div>
-        <div className="admin-header-right">
-          {process.env.NEXT_PUBLIC_ADMIN_REFONTE === "1" && <Link className="admin-store-link" href={process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://yodi-k.com"} target="_blank" rel="noopener noreferrer" aria-label="Voir la boutique (nouvel onglet)">Voir la boutique <ArrowUpRight size={15}/></Link>}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                aria-label="Menu du compte administrateur" className="admin-avatar relative h-9 w-9 rounded-full cursor-pointer"
-              >
-                <Avatar className="h-8 w-8">
-                  <AvatarImage
-                    src="/default-user.png"
-                    alt={session?.user?.firstname}
-                  />
-                  <AvatarFallback>
-                    {session?.user?.firstname?.[0]}
-                    {session?.user?.lastname?.[0]}
-                  </AvatarFallback>
-                </Avatar>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56" align="end" forceMount>
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">
-                    {session?.user?.firstname} {session?.user?.lastname}
-                  </p>
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {session?.user?.email}
-                  </p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {/* <DropdownMenuItem>
-                <User className="mr-2 h-4 w-4" />
-                <span>Profil</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Paramètres</span>
-              </DropdownMenuItem> */}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={handleLogout}
-                className="cursor-pointer"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Déconnexion</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-    </header>
+    <div className="segment" role="group" aria-label="Devise d’affichage">
+      {CURRENCIES.map(([code, label]) => (
+        <button key={code} type="button" aria-pressed={currency === code} disabled={code === "USD" && !rate} onClick={() => setCurrency(code)}>{label}</button>
+      ))}
+    </div>
   );
 }
+
+// Devise et compte : en haut sur téléphone, en bas de la colonne sur ordinateur.
+export function Tools() {
+  const { data: session } = useSession();
+  const { rate } = useAdmin();
+  const [editing, setEditing] = useState(false);
+  const user = session?.user;
+  const initials = `${user?.firstname?.[0] ?? ""}${user?.lastname?.[0] ?? ""}`.toUpperCase() || "Y";
+  return (
+    <div className="outils">
+      <CurrencySwitch />
+      <DropdownMenu>
+        <DropdownMenuTrigger className="compte" aria-label="Mon compte">
+          <span className="compte-rond" aria-hidden="true">{initials}</span>
+          <span className="compte-nom">{user?.firstname} {user?.lastname}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="menu">
+          <DropdownMenuLabel><strong>{user?.firstname} {user?.lastname}</strong><span className="petit">{user?.email}</span></DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setEditing(true)}><Coins aria-hidden="true" /><span>Taux du dollar{rate && <span className="petit">1 USD = {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(rate.rate)} FCFA</span>}</span></DropdownMenuItem>
+          <DropdownMenuItem asChild><a href={process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://yodi-k.com"} target="_blank" rel="noopener noreferrer"><ArrowUpRight aria-hidden="true" />Voir la boutique</a></DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => signOut()}><LogOut aria-hidden="true" />Se déconnecter</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <CurrencyEditDialog open={editing} onOpenChange={setEditing} />
+    </div>
+  );
+}
+

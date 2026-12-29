@@ -1,39 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
-import "@/components/admin-refonte.css";
-import { AppSidebar } from "@/components/app-sidebar";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { SiteHeader } from "@/components/site-header";
+import { AdminProvider } from "@/components/admin-context";
+import { Brand, Navigation } from "@/components/app-sidebar";
+import { Tools } from "@/components/site-header";
 
-export function DashboardShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  useEffect(() => {
-    if (process.env.NEXT_PUBLIC_ADMIN_REFONTE !== "1") return;
-    document.body.dataset.adminRefonte = "true";
-    return () => { delete document.body.dataset.adminRefonte; };
-  }, []);
+export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <SidebarProvider
-      style={
-        {
-          "--sidebar-width": "calc(var(--spacing) * 72)",
-          "--header-height": "calc(var(--spacing) * 12)",
-        } as React.CSSProperties
-      }
-    >
-      <AppSidebar variant="inset" />
-      <SidebarInset className="p-4">
-        <SiteHeader />
-        <div className="flex flex-1 flex-col">
-          <div className="@container/main flex flex-1 flex-col gap-2">
-            {children}
-          </div>
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+    <AdminProvider>
+      <div className="coque">
+        <a href="#contenu" className="saut">Aller au contenu</a>
+        <header className="rail"><Brand /><Navigation /><Tools /></header>
+        <main id="contenu" className="contenu" tabIndex={-1}>{children}</main>
+      </div>
+    </AdminProvider>
   );
-} 
+}

@@ -18,6 +18,7 @@ const whatsappRequestSchema = new Schema(
     }],
     productsTotal: { type: Number, required: true },
     shippingCost: { type: Number, default: null }, // null = à confirmer avec le client
+    paidAt: { type: Date }, // écrit par l'admin quand la commande passe à « Livrée et payée »
     currency: { type: String }, // devise affichée au client ; tous les montants sont en FCFA
     phone: { type: String, required: true },
     address: { type: String, required: true },

@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import WhatsAppRequestModel from "../models/whatsappRequest.ts";
 import ProductModel from "../models/product.ts";
+import { escapeRegex } from "../regex.ts";
 import {
   CONFIRMED, PAID, PENDING, SHIPPING_EDITABLE, canChangeStatus, phoneSearchDigits,
   type WhatsAppOrder, type WhatsAppStatus,
@@ -19,8 +20,8 @@ export async function listOrders({ page = 1, status, search = "" }: { page?: num
   const filter: Record<string, unknown> = status ? { status } : {};
   if (search.trim()) {
     const digits = phoneSearchDigits(search);
-    if (!digits) return { orders: [], pagination: { total: 0, page: 1, totalPages: 1 } };
-    filter.phone = { $regex: digits }; // uniquement des chiffres : rien à échapper
+    if (digits) filter.phone = { $regex: digits }; // uniquement des chiffres : rien à échapper
+    else filter.customerName = { $regex: escapeRegex(search.trim()), $options: "i" };
   }
   const total = await WhatsAppRequestModel.countDocuments(filter);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -47,6 +48,14 @@ async function unavailableProduct(order: WhatsAppOrder): Promise<string | null> 
   return null;
 }
 
+// Date d'encaissement. Payée → Confirmée → Payée corrige une erreur : la vente garde sa date d'origine.
+// Un retour plus loin (à confirmer, annulée) veut dire que l'argent n'a pas été reçu : la date s'efface.
+function paymentDate(order: WhatsAppOrder, from: WhatsAppStatus, to: WhatsAppStatus) {
+  if (to === PAID) return { $set: { status: to, paidAt: order.paidAt ?? new Date() } };
+  if (from === PAID && to === CONFIRMED) return { $set: { status: to, paidAt: order.paidAt ?? order.updatedAt } };
+  return { $set: { status: to }, $unset: { paidAt: 1 } };
+}
+
 export async function changeStatus(id: string, from: WhatsAppStatus, to: WhatsAppStatus): Promise<ChangeResult> {
   if (!canChangeStatus(from, to)) return refuse(409, "Ce changement de statut n’est pas possible.");
   const current = await findOrder(id);
@@ -61,7 +70,7 @@ export async function changeStatus(id: string, from: WhatsAppStatus, to: WhatsAp
   const filter: Record<string, unknown> = { _id: id, status: from };
   if (to === PAID) filter.shippingCost = { $type: "number" };
   const updated = await WhatsAppRequestModel
-    .findOneAndUpdate(filter, { $set: { status: to } }, { new: true }).lean<WhatsAppOrder>();
+    .findOneAndUpdate(filter, paymentDate(current, from, to), { new: true }).lean<WhatsAppOrder>();
   if (updated) return { ok: true, order: updated };
   const latest = await findOrder(id);
   if (latest?.status === to) return { ok: true, order: latest };

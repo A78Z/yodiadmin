@@ -1,156 +1,58 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Eye, EyeOff, Loader } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-export default function Home() {
+// Messages envoyés par le serveur (app/api/auth/[...nextauth]/option.ts), et ce que l'on affiche.
+const ERRORS: [string, string][] = [
+  ["Adresse E-mail incorrect", "Aucun compte n’existe avec cette adresse e-mail."],
+  ["Mot de passe incorrect", "Ce mot de passe est incorrect."],
+  ["pas autorisé", "Ce compte n’a pas accès à l’administration."],
+];
+
+export default function LoginPage() {
   const router = useRouter();
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    if (!formData.email) newErrors.email = "L'email est requis";
-    if (!formData.password) newErrors.password = "Le mot de passe est requis";
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-    setIsLoading(true);
-    setErrors({});
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
     try {
-      const response = await signIn("credentials", {
-        email: formData.email,
-        password: formData.password,
-        redirect: false,
-      });
-
-      if (!response?.ok) {
-        console.log(response);
-        if (response?.error?.includes("Adresse E-mail incorrect")) {
-          toast.error("Adresse E-mail incorrect", {
-            style: { color: "#EF4444" },
-            position: "top-right",
-          });
-        }
-        if (response?.error?.includes("Mot de passe incorrect")) {
-          toast.error("Mot de passe incorrect", {
-            style: { color: "#EF4444" },
-            position: "top-right",
-          });
-        }
-        if (
-          response?.error?.includes(
-            "Vous n'êtes pas autorisé à accéder à cette application"
-          )
-        ) {
-          toast.error(
-            "Vous n'êtes pas autorisé à accéder à cette application",
-            {
-              style: { color: "#EF4444" },
-              position: "top-right",
-            }
-          );
-        }
-      } else {
-        toast.success("Connexion réussie !", {
-          style: { color: "#10B981" },
-          position: "top-right",
-        });
-        setTimeout(() => router.push("/dashboard"), 2000);
-      }
-    } catch (error) {
-      setErrors({ submit: "Erreur lors de la connexion" });
-      toast.error(
-        error instanceof Error ? error.message : "Une erreur est survenue",
-        { style: { color: "#EF4444" }, position: "top-right" }
-      );
-    } finally {
-      setIsLoading(false);
-    }
+      const response = await signIn("credentials", { email: email.trim(), password, redirect: false });
+      if (response?.ok && !response.error) { router.replace("/dashboard"); return; }
+      setError(ERRORS.find(([text]) => response?.error?.includes(text))?.[1] ?? "Connexion impossible. Réessayez dans un instant.");
+    } catch { setError("Pas de connexion. Vérifiez votre réseau, puis réessayez."); }
+    setBusy(false);
   };
 
   return (
-    <div className="h-screen bg-[#FAFAFA] flex items-center justify-center p-4">
-      <div className="w-full max-w-[450px] bg-white rounded-[10px] shadow-lg p-8">
-        <div className="flex items-center justify-center gap-4 mb-8">
-          <h2 className="text-3xl font-bold capitalize text-black/70">yodi</h2>
-        </div>
-        {errors.submit && (
-          <div className="mb-4 p-3 bg-red-100 text-red-600 rounded-[10px]">
-            {errors.submit}
+    <main className="connexion">
+      <div className="connexion-boite">
+        <Image src="/logo.png" alt="Yodi-K" width={150} height={149} priority />
+        <h1>Bienvenue dans votre boutique</h1>
+        <form onSubmit={submit} className="formulaire">
+          <div className="champ"><label htmlFor="email">Adresse e-mail</label><Input id="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" required value={email} onChange={event => setEmail(event.target.value)} /></div>
+          <div className="champ">
+            <label htmlFor="mot-de-passe">Mot de passe</label>
+            <div className="mot-de-passe">
+              <Input id="mot-de-passe" type={visible ? "text" : "password"} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />
+              <Button type="button" variant="ghost" size="icon" aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff /> : <Eye />}</Button>
+            </div>
           </div>
-        )}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-black/60 mb-2">
-              Email
-            </label>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) =>
-                setFormData({ ...formData, email: e.target.value })
-              }
-              className={`w-full px-4 py-2 border ${
-                errors.email ? "border-red-500" : "border-gray-200"
-              } rounded-[10px] focus:outline-none focus:border-[#A36F5E]`}
-              placeholder="Entrez votre email"
-            />
-            {errors.email && (
-              <p className="mt-1 text-sm text-red-500">{errors.email}</p>
-            )}
-          </div>
-          <div className="relative">
-            <label className="block text-sm font-medium text-black/60 mb-2">
-              Mot de passe
-            </label>
-            <input
-              type={isPasswordVisible ? "text" : "password"}
-              value={formData.password}
-              onChange={(e) =>
-                setFormData({ ...formData, password: e.target.value })
-              }
-              className={`w-full px-4 py-2 border ${
-                errors.password ? "border-red-500" : "border-gray-200"
-              } rounded-[10px] focus:outline-none focus:border-[#A36F5E]`}
-              placeholder="Entrez votre mot de passe"
-            />
-            <button
-              type="button"
-              onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-              className="absolute right-4 top-9 cursor-pointer text-gray-500 hover:text-gray-700"
-            >
-              {isPasswordVisible ? <Eye size={22} /> : <EyeOff size={22} />}
-            </button>
-            {errors.password && (
-              <p className="mt-1 text-sm text-red-500">{errors.password}</p>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="w-full flex cursor-pointer items-center justify-center bg-[#A36F5E] text-black px-4 py-2 rounded-[10px] font-medium hover:bg-black hover:text-[#A36F5E] transition-colors duration-300 mt-4"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <Loader className="animate-spin" size={20} />
-            ) : (
-              "Se connecter"
-            )}
-          </button>
+          {error && <p role="alert" className="erreur">{error}</p>}
+          <Button type="submit" size="lg" disabled={busy}>{busy ? "Connexion…" : "Se connecter"}</Button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

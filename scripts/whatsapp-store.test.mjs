@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { CANCELLED, CONFIRMED, PAID, PENDING } from '../lib/whatsapp-orders/rules.ts';
 import { changeStatus, listOrders, mergeMonthlyStats, monthlySales, ordersSummary, setShippingCost } from '../lib/whatsapp-orders/store.ts';
+import { dashboardData, salesSeries } from '../lib/whatsapp-orders/dashboard.ts';
 
 let server, db;
 const product = new mongoose.Types.ObjectId('a'.repeat(24));
@@ -91,4 +92,48 @@ test('graphique : les ventes WhatsApp s’ajoutent au bon mois, jamais les autre
   assert.deepEqual(sales, [{ month: '2026-12', count: 2, totalAmount: 33000 }]);
   assert.deepEqual(mergeMonthlyStats([{ month: '2026-12', count: 1, totalAmount: 500 }, { month: '2026-11', count: 1, totalAmount: 7 }], sales),
     [{ month: '2026-11', count: 1, totalAmount: 7 }, { month: '2026-12', count: 3, totalAmount: 33500 }]);
+});
+test('recherche par nom : sans majuscule, et le texte n’est jamais une expression', async () => {
+  await requests().insertMany([make(1, { customerName: 'Awa Ndiaye' }), make(2, { customerName: 'Fatou' })]);
+  assert.deepEqual((await listOrders({ search: 'ndiaye' })).orders.map(order => order._id), [uuid(1)]);
+  assert.equal((await listOrders({ search: '(' })).orders.length, 0);
+});
+const now = new Date('2026-12-29T15:00:00Z');
+test('tableau de bord : base vide, des zéros et aucune erreur', async () => {
+  const data = await dashboardData(30, now);
+  assert.deepEqual([data.pending.total, data.cashed.amount, data.series.length, data.topProducts.length], [0, 0, 30, 0]);
+});
+test('tableau de bord : encaissé à la date de paiement, chaque statut dans sa case', async () => {
+  const at = date => ({ createdAt: new Date(date), updatedAt: new Date(date) });
+  await requests().insertMany([
+    make(1, { ...at('2026-12-20T10:00:00Z') }), make(2, { ...at('2026-12-10T10:00:00Z') }),
+    make(3, { status: CONFIRMED, shippingCost: 2000, ...at('2026-12-28T10:00:00Z') }),
+    make(4, { status: PAID, shippingCost: 1000, createdAt: new Date('2026-11-28T10:00:00Z'), updatedAt: new Date('2026-12-01T00:00:00Z') }),
+    make(5, { status: PAID, shippingCost: 0, ...at('2026-11-30T23:59:59Z') }),
+    make(6, { status: CANCELLED, products: [{ productId: String(product), title: 'Huile', quantity: 90, price: 1, unitPrice: 1, lineTotal: 90 }], ...at('2026-12-28T10:00:00Z') }),
+  ]);
+  const data = await dashboardData(90, now);
+  assert.deepEqual(data.pending.orders.map(order => order._id), [uuid(2), uuid(1)], 'la plus ancienne d’abord');
+  assert.deepEqual(data.cashed, { count: 1, amount: 17000 });
+  assert.deepEqual([data.confirmed, data.paid, data.cancelled], [{ count: 1, amount: 18000 }, { count: 2, amount: 33000 }, { count: 1, amount: 16000 }]);
+  assert.equal(data.series.reduce((sum, point) => sum + point.amount, 0), 33000);
+  assert.deepEqual([data.series.length, data.series.at(-1).end], [13, '2026-12-29']);
+  assert.deepEqual(data.topProducts.map(({ title, quantity }) => [title, quantity]), [['Huile', 10]], 'les annulées ne comptent pas');
+});
+test('encaissement : une correction garde la date, une annulation l’efface', async () => {
+  const november = new Date('2026-11-15T10:00:00Z');
+  const paidAt = async () => (await requests().findOne({ _id: uuid(1) })).paidAt;
+  await requests().insertOne(make(1, { status: PAID, shippingCost: 0, updatedAt: november })); // payée avant le champ paidAt
+  assert.equal((await dashboardData(90, now)).cashed.count, 0);
+  await changeStatus(uuid(1), PAID, CONFIRMED); await changeStatus(uuid(1), CONFIRMED, PAID);
+  assert.deepEqual(await paidAt(), november);
+  assert.equal((await dashboardData(90, now)).cashed.count, 0, 'la vente de novembre reste en novembre');
+  await changeStatus(uuid(1), PAID, CONFIRMED); await changeStatus(uuid(1), CONFIRMED, CANCELLED);
+  assert.equal(await paidAt(), undefined);
+});
+test('courbe : premier et dernier jour inclus, rien avant ni après', () => {
+  const sale = date => ({ paidAt: new Date(date), amount: 1 });
+  const series = salesSeries([sale('2026-12-22T23:59:59Z'), sale('2026-12-23T00:00:00Z'), sale('2026-12-29T14:00:00Z')], 7, now);
+  assert.deepEqual(series.map(({ count }) => count), [1, 0, 0, 0, 0, 0, 1]);
+  assert.equal(series[0].start, '2026-12-23');
 });

@@ -1,214 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
-import { toast } from "sonner";
-import { ClientsTable } from "@/components/clients-table";
-import { columns } from "./columns";
+import { useState } from "react";
+import { MessageCircle } from "lucide-react";
+import { useAdmin } from "@/components/admin-context";
 import { ClientDetailsDialog } from "@/components/client-details-dialog";
-import { UserR } from "@/lib/utils";
+import { LoadError, Placeholders } from "@/components/notice";
+import { Pager } from "@/components/pager";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useApi } from "@/hooks/use-api";
+import { useSearch } from "@/hooks/use-search";
+import { formatPaid, type Client } from "@/lib/clients";
+import { chatHref } from "@/lib/phone";
+import { age, plural } from "@/lib/plural";
 
-interface PaginationInfo {
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+type Result = { clients: Client[]; pagination: { total: number; page: number; totalPages: number } };
 
 export default function ClientsPage() {
-  const [users, setUsers] = useState<UserR[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [pagination, setPagination] = useState<PaginationInfo>({
-    total: 0,
-    page: 1,
-    limit: 10,
-    totalPages: 0,
-  });
-  const [selectedUser, setSelectedUser] = useState<UserR | null>(null);
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-
-  const fetchUsers = async (page = 1) => {
-    try {
-      setLoading(true);
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: pagination.limit.toString(),
-        search: searchTerm,
-      });
-
-      const response = await fetch(`/api/users?${params}`);
-      if (!response.ok) {
-        throw new Error("Erreur lors de la récupération des clients");
-      }
-      const data = await response.json();
-      setUsers(data.users);
-      setPagination(data.pagination);
-    } catch (error) {
-      console.error("Erreur:", error);
-      toast.error("Erreur lors de la récupération des clients", {
-        duration: 3000,
-        position: "top-right",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUsers();
-  }, [searchTerm]);
-
-  useEffect(() => {
-    const handleViewUser = (event: Event) => {
-      const customEvent = event as CustomEvent<UserR>;
-      setSelectedUser(customEvent.detail);
-      setIsDetailsOpen(true);
-    };
-
-    const handleDeleteUser = async (event: Event) => {
-      const customEvent = event as CustomEvent<string>;
-      if (!confirm("Êtes-vous sûr de vouloir supprimer ce client ?")) return;
-
-      try {
-        const response = await fetch(`/api/users/${customEvent.detail}`, {
-          method: "DELETE",
-        });
-
-        if (!response.ok) {
-          throw new Error("Erreur lors de la suppression du client");
-        }
-
-        toast.success("Client supprimé avec succès", {
-          duration: 3000,
-          position: "top-right",
-        });
-
-        fetchUsers(pagination.page);
-      } catch (error) {
-        console.error("Erreur:", error);
-        toast.error("Erreur lors de la suppression du client", {
-          duration: 3000,
-          position: "top-right",
-        });
-      }
-    };
-
-    window.addEventListener("viewUser", handleViewUser);
-    window.addEventListener("deleteUser", handleDeleteUser);
-
-    return () => {
-      window.removeEventListener("viewUser", handleViewUser);
-      window.removeEventListener("deleteUser", handleDeleteUser);
-    };
-  }, [pagination.page]);
-
-  const handlePageChange = (newPage: number) => {
-    fetchUsers(newPage);
-  };
-
+  const { currency, rate } = useAdmin();
+  const [page, setPage] = useState(1);
+  const [text, setText, search] = useSearch(() => setPage(1));
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const { data, error, loading, reload } = useApi<Result>(`/api/clients?${new URLSearchParams({ page: String(page), search })}`);
+  const opened = data?.clients.find(({ key }) => key === openKey) ?? null;
   return (
-    <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Clients</h1>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <CardTitle>Liste des clients</CardTitle>
-            <div className="flex flex-col gap-4 md:flex-row md:items-center">
-              <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-500" />
-                <Input
-                  placeholder="Rechercher un client..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 w-full md:w-[300px]"
-                />
-              </div>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="space-y-4">
-              <div className="rounded-md border">
-                <div className="h-12 px-4 flex items-center border-b">
-                  <div className="flex items-center gap-4 w-full">
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                    <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
+    <>
+      <div className="page-tete"><h1>Clients</h1><p>Regroupés par numéro de téléphone, les plus récents d’abord.</p></div>
+      <div className="filtres"><Input type="search" aria-label="Rechercher un client" placeholder="Nom, numéro ou e-mail" value={text} onChange={event => setText(event.target.value)} /></div>
+      {error && <LoadError message={error} onRetry={reload} />}
+      {!data && loading && <Placeholders count={6} height={210} />}
+      {data && (data.clients.length === 0
+        ? <div className="vide" role="status"><p>{search ? "Aucun client ne correspond à cette recherche." : "Aucun client pour le moment. Ils apparaîtront avec leur première commande."}</p></div>
+        : (
+          <ul className="grille cascade" data-attente={loading || undefined}>
+            {data.clients.map(client => {
+              const chat = chatHref(client.key, client.name);
+              return (
+                <li key={client.key} className="carte client">
+                  <div><h2>{client.name || client.phone}</h2>{client.name && <p>{client.phone}</p>}</div>
+                  <p className="client-achats">
+                    <strong>{client.orders.length ? plural(client.orders.length, "commande") : "Aucune commande"}</strong>
+                    {client.paid > 0 && <span>{formatPaid(client, currency, rate?.rate)} payés</span>}
+                    {client.lastDate && <span>Dernière commande {age(client.lastDate)}</span>}
+                  </p>
+                  <div className="client-actions">
+                    {chat && <Button asChild variant="secondary" className="bouton-whatsapp"><a href={chat} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />WhatsApp</a></Button>}
+                    <Button variant="outline" onClick={() => setOpenKey(client.key)}>{client.orders.length ? "Voir les commandes" : "Voir la fiche"}</Button>
                   </div>
-                </div>
-                {[...Array(10)].map((_, index) => (
-                  <div
-                    key={index}
-                    className="h-16 px-4 flex items-center border-b last:border-0"
-                  >
-                    <div className="flex items-center gap-4 w-full">
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                      <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <ClientsTable
-              columns={columns}
-              data={users}
-              pagination={pagination}
-              onPageChange={handlePageChange}
-              onViewUser={(user) => {
-                setSelectedUser(user);
-                setIsDetailsOpen(true);
-              }}
-              onDeleteUser={async (userId) => {
-                if (!confirm("Êtes-vous sûr de vouloir supprimer ce client ?"))
-                  return;
-
-                try {
-                  const response = await fetch(`/api/users/${userId}`, {
-                    method: "DELETE",
-                  });
-
-                  if (!response.ok) {
-                    throw new Error("Erreur lors de la suppression du client");
-                  }
-
-                  toast.success("Client supprimé avec succès", {
-                    duration: 3000,
-                    position: "top-right",
-                  });
-
-                  fetchUsers(pagination.page);
-                } catch (error) {
-                  console.error("Erreur:", error);
-                  toast.error("Erreur lors de la suppression du client", {
-                    duration: 3000,
-                    position: "top-right",
-                  });
-                }
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      <ClientDetailsDialog
-        user={selectedUser}
-        open={isDetailsOpen}
-        onOpenChange={setIsDetailsOpen}
-      />
-    </div>
+                </li>
+              );
+            })}
+          </ul>
+        ))}
+      {data && data.pagination.total > 0 && <Pager label={plural(data.pagination.total, "client")} page={data.pagination.page} totalPages={data.pagination.totalPages} onChange={setPage} />}
+      <ClientDetailsDialog client={opened} onClose={() => setOpenKey(null)} reload={reload} />
+    </>
   );
 }

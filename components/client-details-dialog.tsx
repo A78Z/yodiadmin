@@ -1,154 +1,96 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { formatDate, UserR } from "@/lib/utils";
+import { frenchDate } from "@/lib/french-date";
+import { useState } from "react";
+import { MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
+import { useAdmin } from "@/components/admin-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { OrderState } from "@/components/order-details-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { Client, ClientAccount, ClientOrder } from "@/lib/clients";
+import { api, messageOf, notify } from "@/lib/notify";
+import { chatHref } from "@/lib/phone";
+import { CANCELLED, CONFIRMED, PAID, STATUS_LABELS, isStatus } from "@/lib/whatsapp-orders/rules";
 
-import {
-  User as UserIcon,
-  Mail,
-  Phone,
-  MapPin,
-  Calendar,
-  Building2,
-  Map,
-  Hash,
-} from "lucide-react";
+const day = (value: string) => frenchDate(value);
 
-interface ClientDetailsDialogProps {
-  user: UserR | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+function State({ order }: { order: ClientOrder }) {
+  if (order.source === "site" || !isStatus(order.status)) return <OrderState status={order.status} />;
+  const tone = { [PAID]: "fini", [CONFIRMED]: "encours", [CANCELLED]: "annule" }[order.status as string] ?? "attente";
+  return <span className="etat" data-ton={tone}>{STATUS_LABELS[order.status]}</span>;
 }
 
-export function ClientDetailsDialog({
-  user,
-  open,
-  onOpenChange,
-}: ClientDetailsDialogProps) {
-  if (!user) return null;
-
+function ClientDetails({ client, onRemove }: { client: Client; onRemove: (account: ClientAccount) => void }) {
+  const { money, oldOrderMoney } = useAdmin();
+  const chat = chatHref(client.key, client.name);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px]">
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-bold text-gray-900">
-            Détails du client
-          </DialogTitle>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle>{client.name || client.phone}</DialogTitle>
+        <DialogDescription>{[client.name && client.phone, client.address].filter(Boolean).join(", ") || "Aucune adresse enregistrée"}</DialogDescription>
+      </DialogHeader>
+      {chat && <Button asChild variant="secondary" className="bouton-whatsapp"><a href={chat} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />Écrire sur WhatsApp</a></Button>}
+      <section>
+        <h3>Commandes</h3>
+        {client.orders.length === 0 ? <p className="petit">Aucune commande avec ce numéro.</p> : (
+          <ul className="historique">
+            {client.orders.map(order => (
+              <li key={order.id}>
+                <div><strong>{order.old ? oldOrderMoney(order.old) : money(order.amount)}</strong><State order={order} /></div>
+                <p>{order.summary || "Détail absent"}</p>
+                <p className="petit">{day(order.date)}, {order.source === "whatsapp" ? "WhatsApp" : "ancien site"}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {client.accounts.length > 0 && (
+        <section>
+          <h3>{client.accounts.length > 1 ? "Comptes de l’ancien site" : "Compte de l’ancien site"}</h3>
+          <ul className="historique">
+            {client.accounts.map(account => (
+              <li key={account.id} className="compte-ancien">
+                <div>
+                  <p><strong>{account.name || "Nom absent"}</strong></p>
+                  <p>{account.email}</p>
+                  {account.address && <p className="petit">{account.address}</p>}
+                  <p className="petit">{account.protected ? "Ce compte ouvre l’administration." : account.since ? `Créé le ${day(account.since)}` : ""}</p>
+                </div>
+                {!account.protected && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions du compte de ${account.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="menu"><DropdownMenuItem variant="destructive" onSelect={() => onRemove(account)}><Trash2 aria-hidden="true" />Supprimer le compte</DropdownMenuItem></DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
 
-        <div className="mt-6 space-y-6">
-          {/* En-tête avec la date d'inscription */}
-          <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-gray-500" />
-              <span className="text-sm text-gray-600">
-                Inscrit le {formatDate(user.createdAt)}
-              </span>
-            </div>
-          </div>
-
-          {/* Informations personnelles */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-              <UserIcon className="h-5 w-5 text-gray-500" />
-              Informations personnelles
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <UserIcon className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Nom complet
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">
-                  {user.firstname} {user.lastname}
-                </p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Mail className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Email
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.email}</p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Phone className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Téléphone
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.phone}</p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <UserIcon className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Ville
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium capitalize">
-                  {user.city}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Adresse */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-              <MapPin className="h-5 w-5 text-gray-500" />
-              Adresse
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Building2 className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Adresse
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.address}</p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Map className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Ville
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.city}</p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Map className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    État/Région
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.country}</p>
-              </div>
-              <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <Hash className="h-4 w-4 text-gray-500" />
-                  <span className="text-sm font-medium text-gray-500">
-                    Code postal
-                  </span>
-                </div>
-                <p className="text-gray-900 font-medium">{user.zip}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+export function ClientDetailsDialog({ client, onClose, reload }: { client: Client | null; onClose: () => void; reload: () => Promise<void> }) {
+  const [removed, setRemoved] = useState<ClientAccount | null>(null);
+  const remove = async () => {
+    try {
+      await api(`/api/users/${removed!.id}`, { method: "DELETE" });
+      notify.ok("Compte supprimé");
+      await reload();
+      return true;
+    } catch (error) { notify.error(messageOf(error)); return false; }
+  };
+  return (
+    <>
+      <Dialog open={client !== null} onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="fenetre-large">{client && <ClientDetails client={client} onRemove={setRemoved} />}</DialogContent></Dialog>
+      {removed && (
+        <ConfirmDialog open title="Supprimer ce compte ?" action="Supprimer définitivement" onConfirm={remove} onClose={() => setRemoved(null)}>
+          <p>Le compte de {removed.name || removed.email} sera effacé et vous ne pourrez pas le récupérer. Ses commandes resteront dans l’historique.</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

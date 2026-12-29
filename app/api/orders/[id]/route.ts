@@ -8,7 +8,7 @@ await connectDB();
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
@@ -26,7 +26,7 @@ export async function PATCH(
       orderId,
       { status: status },
       { new: true }
-    ).populate("userId", "firstname lastname email");
+    ).select("-products.imageUrl -products.description -products.usage");
 
     if (!order) {
       return NextResponse.json(
@@ -60,7 +60,7 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;

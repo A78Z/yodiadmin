@@ -1,192 +1,90 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { Plus, Search } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
-import { columns, Product } from "./columns";
-import { ProductsTable } from "@/components/products-table";
+import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { useAdmin } from "@/components/admin-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LoadError, Placeholders } from "@/components/notice";
+import { Pager } from "@/components/pager";
+import type { Product } from "@/components/product-form";
+import { EditProductDialog } from "@/components/product-dialog";
+import { ProductPhoto } from "@/components/product-photo";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { useApi } from "@/hooks/use-api";
+import { useSearch } from "@/hooks/use-search";
 import { categories } from "@/lib/data";
+import { discountedPrice } from "@/lib/money";
+import { api, messageOf, notify } from "@/lib/notify";
+import { plural } from "@/lib/plural";
 
-interface PaginationInfo {
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+
+type Result = { products: Product[]; categories: string[]; pagination: { total: number; page: number; totalPages: number } };
+const categoryName = (slug: string) => categories.find(category => category.slug === slug)?.title ?? slug;
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [pagination, setPagination] = useState<PaginationInfo>({
-    total: 0,
-    page: 1,
-    limit: 10,
-    totalPages: 0,
-  });
+  const { money } = useAdmin();
+  const [category, setCategory] = useState("all");
+  const [page, setPage] = useState(1);
+  const [text, setText, search] = useSearch(() => setPage(1));
+  const [edited, setEdited] = useState<Product | null>(null);
+  const [removed, setRemoved] = useState<Product | null>(null);
+  const { data, error, loading, reload } = useApi<Result>(`/api/products?${new URLSearchParams({ page: String(page), limit: "24", search, category })}`);
 
-  const [productUpdated, setProductUpdated] = useState<Product | null>(null);
-
-  const fetchProducts = async (page = 1) => {
+  const remove = async () => {
     try {
-      setLoading(true);
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: pagination.limit.toString(),
-        search: searchTerm,
-        category: selectedCategory,
-      });
-
-      const response = await fetch(`/api/products?${params}`);
-      if (!response.ok)
-        throw new Error("Erreur lors de la récupération des produits");
-      const data = await response.json();
-      setProducts(data.products);
-      setPagination(data.pagination);
-    } catch (error) {
-      console.error("Erreur:", error);
-      toast.error("Erreur lors de la récupération des produits", {
-        duration: 3000,
-        position: "top-right",
-      });
-    } finally {
-      setLoading(false);
-    }
+      await api(`/api/products/${removed!._id}`, { method: "DELETE" });
+      notify.ok("Produit supprimé");
+      await reload();
+      return true;
+    } catch (error) { notify.error(messageOf(error)); return false; }
   };
-
-  useEffect(() => {
-    fetchProducts();
-  }, [searchTerm, selectedCategory]);
-
-  useEffect(() => {
-    if (productUpdated) {
-      setProducts(prevProducts => 
-        prevProducts.map(product => 
-          product._id === productUpdated._id ? productUpdated : product
-        )
-      );
-    }
-  }, [productUpdated]);
-
-  // Ajouter un écouteur d'événement pour le rafraîchissement
-  useEffect(() => {
-    const handleProductUpdated = (event: CustomEvent<Product>) => {
-      setProductUpdated(event.detail);
-    };
-
-    window.addEventListener("productUpdated", handleProductUpdated as EventListener);
-    return () => {
-      window.removeEventListener("productUpdated", handleProductUpdated as EventListener);
-    };
-  }, []);
-
-  const handleCategoryChange = (value: string) => {
-    setSelectedCategory(value);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    fetchProducts(newPage);
-  };
-
-
   return (
-    <div className="admin-page">
-      <div className="admin-intro">
-        <div><p className="admin-eyebrow">Maison Yodi-K · Catalogue</p><h1>Les soins de la maison.</h1><p className="admin-subtitle">Retrouvez vos produits, leurs prix et leur disponibilité.</p></div>
-        <Link href="/dashboard/products/new">
-          <Button className="rounded-full px-5">
-            <Plus className="mr-2 h-4 w-4" />
-            Nouveau Produit
-          </Button>
-        </Link>
+    <>
+      <div className="page-tete"><h1>Produits</h1><Button asChild size="lg"><Link href="/dashboard/products/new"><Plus aria-hidden="true" />Ajouter un produit</Link></Button></div>
+      <div className="filtres">
+        <Input type="search" aria-label="Rechercher un produit" placeholder="Nom, marque ou référence" value={text} onChange={event => setText(event.target.value)} />
+        <div className="puces" role="group" aria-label="Filtrer par catégorie">
+          {["all", ...(data?.categories ?? [])].map(value => <button key={value} type="button" className="puce" aria-pressed={category === value} onClick={() => { setCategory(value); setPage(1); }}>{value === "all" ? "Tous" : categoryName(value)}</button>)}
+        </div>
       </div>
-
-      <Card>
-        <CardHeader>
-          <div className="admin-section-heading">
-            <CardTitle>Liste des produits</CardTitle>
-            <div className="admin-filters">
-              <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-500" />
-                <Input
-                  aria-label="Rechercher un produit" placeholder="Rechercher un soin…"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 w-full md:w-[300px]"
-                />
-              </div>
-              <Select
-                value={selectedCategory}
-                onValueChange={handleCategoryChange}
-              >
-                <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder="Catégorie" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Toutes les catégories</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.slug}>
-                      {category.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="space-y-4">
-              <div className="rounded-md border">
-                <div className="h-12 px-4 flex items-center border-b">
-                  <div className="flex items-center gap-4 w-full">
-                    <Skeleton className="h-12 w-12 rounded-md flex-shrink-0" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                    <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
-                  </div>
+      {error && <LoadError message={error} onRetry={reload} />}
+      {!data && loading && <Placeholders count={4} height={380} />}
+      {data && (data.products.length === 0
+        ? <div className="vide" role="status"><p>{search || category !== "all" ? "Aucun produit ne correspond à cette recherche." : "Ajoutez votre premier produit : une photo, un nom et un prix suffisent."}</p></div>
+        : (
+          <ul className="produits cascade" data-attente={loading || undefined}>
+            {data.products.map(product => (
+              <li key={product._id} className="carte produit">
+                <button type="button" className="produit-photo" onClick={() => setEdited(product)} aria-label={`Modifier ${product.title}`}>
+                  <ProductPhoto src={product.imageUrl} />
+                  {!!product.discount && <span className="remise">−{product.discount} %</span>}
+                </button>
+                <div className="produit-texte">
+                  <h2>{product.title}</h2>
+                  <p className="produit-prix"><strong>{money(discountedPrice(product.price, product.discount))}</strong>{!!product.discount && <s>{money(product.price)}</s>}</p>
+                  {typeof product.stock === "number" && <p className="produit-stock" data-vide={product.stock === 0 || undefined}>{product.stock === 0 ? "Stock épuisé" : `${product.stock} en stock`}</p>}
                 </div>
-                {[...Array(10)].map((_, index) => (
-                  <div key={index} className="h-16 px-4 flex items-center border-b last:border-0">
-                    <div className="flex items-center gap-4 w-full">
-                      <Skeleton className="h-12 w-12 rounded-md flex-shrink-0" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 w-[100px] flex-shrink-0" />
-                      <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <ProductsTable
-              columns={columns}
-              data={products}
-              pagination={pagination}
-              onPageChange={handlePageChange}
-            />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                <div className="produit-actions">
+                  <Button variant="outline" onClick={() => setEdited(product)}><Pencil aria-hidden="true" />Modifier</Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Autres actions pour ${product.title}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="menu"><DropdownMenuItem variant="destructive" onSelect={() => setRemoved(product)}><Trash2 aria-hidden="true" />Supprimer le produit</DropdownMenuItem></DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+      {data && data.pagination.total > 0 && <Pager label={plural(data.pagination.total, "produit")} page={data.pagination.page} totalPages={data.pagination.totalPages} onChange={setPage} />}
+      <EditProductDialog product={edited} onClose={() => setEdited(null)} onSaved={reload} />
+      {removed && (
+        <ConfirmDialog open title="Supprimer ce produit ?" action="Supprimer définitivement" onConfirm={remove} onClose={() => setRemoved(null)}>
+          <p>« {removed.title} » disparaîtra de la boutique et vous ne pourrez pas le récupérer. S’il manque seulement de stock, mettez plutôt sa quantité à 0.</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

@@ -4,6 +4,9 @@ import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
 import { mergeMonthlyStats, monthlySales } from "@/lib/whatsapp-orders/store";
 
+// `total` est dans la devise du client : on le ramène en FCFA avant d'additionner.
+const TOTAL_FCFA = { $cond: [{ $eq: ["$selectedCurrency", "USD"] }, { $multiply: ["$total", "$valueCurrency"] }, "$total"] };
+
 await connectDB();
 
 export async function GET() {
@@ -17,7 +20,7 @@ export async function GET() {
         $group: {
           _id: "$status",
           count: { $sum: 1 },
-          totalAmount: { $sum: "$total" }
+          totalAmount: { $sum: TOTAL_FCFA }
         }
       }
     ]);
@@ -39,7 +42,7 @@ export async function GET() {
             month: { $month: "$createdAt" }
           },
           count: { $sum: 1 },
-          totalAmount: { $sum: "$total" }
+          totalAmount: { $sum: TOTAL_FCFA }
         }
       },
       {
@@ -56,7 +59,7 @@ export async function GET() {
         $group: {
           _id: "$shippingInfo.delivery",
           count: { $sum: 1 },
-          totalAmount: { $sum: "$total" }
+          totalAmount: { $sum: TOTAL_FCFA }
         }
       }
     ]);

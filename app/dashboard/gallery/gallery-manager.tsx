@@ -84,8 +84,8 @@ export default function GalleryManager() {
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Modification impossible."); }
     finally { setBusy(false); }
   }
-  return <main className={styles.page}>
-    <header className={styles.header}><p className={styles.eyebrow}>MAISON YODI-K · PREVIEW REFONTE</p><h1>La galerie <em>de la maison.</em></h1><p>Vos photos, vos vidéos, vos rituels. Publiez les médias qui racontent Yodi-K.</p></header>
+  return <div className={styles.page}>
+    <header className={styles.header}><h1>Galerie du site</h1><p>Vos photos, vos vidéos, vos rituels. Publiez les médias qui racontent Yodi-K.</p></header>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {message && <p className={styles.notice} role="status">{message}</p>}
     {loading ? <p role="status">Chargement de la galerie…</p> : <>
@@ -102,5 +102,5 @@ export default function GalleryManager() {
       </form>
       <section aria-labelledby="gallery-items"><h2 id="gallery-items">Vos médias <span className={styles.help}>({items.length})</span></h2>{!items.length ? <p className={styles.help}>Ajoutez votre premier média. Les photos du catalogue restent affichées sur l’accueil en attendant.</p> : <ul className={styles.grid}>{items.map(item => <li key={item._id} className={styles.card}><img src={item.thumbnail} alt={item.alt} loading="lazy"/><div><p>{item.alt}</p><p className={styles.help}>{item.kind === "video" ? "Vidéo" : "Photo"} · {item.published ? "Publié en Preview" : "Masqué"}</p><button disabled={busy} onClick={() => void toggle(item)} className={styles.secondary}>{item.published ? <EyeOff size={16}/> : <Eye size={16}/>} {item.published ? "Masquer" : "Publier en Preview"}</button></div></li>)}</ul>}</section>
     </>}
-  </main>;
+  </div>;
 }

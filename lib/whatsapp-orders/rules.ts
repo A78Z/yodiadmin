@@ -34,7 +34,7 @@ export type WhatsAppOrderLine = {
 export type WhatsAppOrder = {
   _id: string; status: string; products: WhatsAppOrderLine[]; productsTotal: number;
   shippingCost: number | null; currency?: string; phone: string; address: string;
-  deliveryCountry?: string; customerName?: string; note?: string; createdAt: string; updatedAt?: string;
+  deliveryCountry?: string; customerName?: string; note?: string; createdAt: string; updatedAt?: string; paidAt?: string | Date;
 };
 
 export function isStatus(value: unknown): value is WhatsAppStatus {

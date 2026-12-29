@@ -1,76 +1,33 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
+import "@/components/admin-refonte.css";
 import { Toaster } from "sonner";
 import { ProviderSession } from "@/components/ProviderSession";
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Mêmes polices que la boutique.
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"] });
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "yodi",
-  description:
-    "Tableau de bord administrateur yodi pour la gestion de notre boutique en ligne",
-  icons: {
-    icon: "/logo.png",
-    shortcut: "/logo.png",
-    apple: "/logo.png",
-  },
-
-  authors: [{ name: "yodi" }],
-  creator: "yodi",
-  publisher: "yodi",
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
-  openGraph: {
-    type: "website",
-    locale: "fr_FR",
-    siteName: "yodi",
-    title: "yodi - Tableau de bord administrateur",
-    description:
-      "Tableau de bord administrateur yodi pour la gestion de notre boutique en ligne",
-    images: [
-      {
-        url: "/logo.png",
-        width: 1200,
-        height: 630,
-        alt: "yodi - Tableau de bord administrateur",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "yodi - Tableau de bord administrateur",
-    description:
-      "Tableau de bord administrateur yodi pour la gestion de notre boutique en ligne",
-    images: ["/logo.png"],
-    creator: "yodi",
-  },
+  title: { default: "Yodi-K, administration", template: "%s | Yodi-K, administration" },
+  description: "Commandes, produits et clientes de la boutique Yodi-K.",
+  icons: { icon: "/logo.png", shortcut: "/logo.png", apple: "/logo.png" },
+  robots: { index: false, follow: false },
+  formatDetection: { email: false, address: false, telephone: false },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+// `cover` : le menu du bas descend jusqu'au bord sur iPhone, avec une marge de sécurité en CSS.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#faf7f2" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} bg-white antialiased`}
-        suppressHydrationWarning
-      >
+    // Les polices sont déclarées sur <html> : les variables de :root (globals.css) en ont besoin.
+    <html lang="fr" className={`${fraunces.variable} ${dmSans.variable}`}>
+      <body>
         <ProviderSession>
           {children}
-          <Toaster />
+          <Toaster position="top-center" toastOptions={{ className: "avis" }} />
         </ProviderSession>
       </body>
     </html>

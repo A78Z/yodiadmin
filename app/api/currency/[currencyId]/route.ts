@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Currency from "@/lib/models/currency";
 import { connectDB } from "@/lib/db/dbase";
+import { isRate } from "@/lib/money";
 import { denyUnlessAdmin } from "@/lib/admin-guard";
 
 await connectDB();
@@ -13,11 +14,12 @@ export async function PUT(
 
   try {
     const { currencyId } = await params;
-    const data = await req.json();
+    const { rate } = Object(await req.json());
+    if (!isRate(rate)) return NextResponse.json({ error: "Indiquez un taux supérieur à 0." }, { status: 400 });
 
     const currency = await Currency.findByIdAndUpdate(
       currencyId,
-      { $set: data },
+      { $set: { rate } },
       { new: true, runValidators: true }
     );
     if (!currency) {
