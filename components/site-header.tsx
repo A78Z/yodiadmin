@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
-import { ArrowUpRight, Coins, LogOut } from "lucide-react";
+import { ArrowUpRight, Coins, LogOut, UserCog } from "lucide-react";
 import { useAdmin } from "@/components/admin-context";
 import { CurrencyEditDialog } from "@/components/currency-edit-dialog";
 import {
@@ -23,7 +24,7 @@ export function CurrencySwitch() {
 }
 
 // Devise et compte : en haut sur téléphone, en bas de la colonne sur ordinateur.
-export function Tools() {
+export function Tools({ owner }: { owner: boolean }) {
   const { data: session } = useSession();
   const { rate } = useAdmin();
   const [editing, setEditing] = useState(false);
@@ -41,6 +42,7 @@ export function Tools() {
           <DropdownMenuLabel><strong>{user?.firstname} {user?.lastname}</strong><span className="petit">{user?.email}</span></DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setEditing(true)}><Coins aria-hidden="true" /><span>Taux du dollar{rate && <span className="petit">1 USD = {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(rate.rate)} FCFA</span>}</span></DropdownMenuItem>
+          {owner && <DropdownMenuItem asChild><Link href="/dashboard/users"><UserCog aria-hidden="true" />Utilisateurs</Link></DropdownMenuItem>}
           <DropdownMenuItem asChild><a href={process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://yodi-k.com"} target="_blank" rel="noopener noreferrer"><ArrowUpRight aria-hidden="true" />Voir la boutique</a></DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => signOut()}><LogOut aria-hidden="true" />Se déconnecter</DropdownMenuItem>

@@ -15,3 +15,4 @@
 2026-12-29 · suppression : jamais en accès direct, toujours dans le menu « … » avec confirmation
 2026-12-29 · photos de produits : servies par /api/products/[id]/image, jamais en base64 dans les listes
 2026-12-29 · nettoyage : 35 fichiers de l'ancien design retirés (aucun import) ; lib/models/newsletter.ts gardé, c'est un modèle de données
+2026-12-29 · utilisateurs : personnes ajoutées dans `admin_members`, à part des comptes clients ; seuls les comptes de `ADMIN_EMAILS` en ajoutent ou en suppriment (denyUnlessOwner) ; présence vérifiée en base à chaque requête pour couper l'accès aussitôt

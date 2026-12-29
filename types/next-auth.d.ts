@@ -13,6 +13,8 @@ declare module "next-auth" {
     city?: string;
     zip?: string;
     country?: string;
+    // Personne ajoutée depuis la page Utilisateurs (et non un compte de ADMIN_EMAILS).
+    member?: boolean;
   }
 }
 
@@ -28,6 +30,7 @@ declare module "next-auth" {
       zip: string;
       country: string;
       phone: string;
+      member: boolean;
     };
   }
 }
@@ -42,4 +45,5 @@ interface JWT {
   city?: string;
   zip?: string;
   country?: string;
+  member?: boolean;
 }

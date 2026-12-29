@@ -1,14 +1,16 @@
 import User from "@/lib/models/user";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/dbase";
-import { denyUnlessAdmin } from "@/lib/admin-guard";
+import { denyUnlessOwner } from "@/lib/admin-guard";
 
 import bcrypt from "bcrypt";
 
 await connectDB();
 
+// Compte principal seulement : sinon une personne ajoutée pourrait créer le compte d'une adresse
+// de ADMIN_EMAILS qui n'existe pas encore, avec son propre mot de passe, et devenir compte principal.
 export async function POST(req: Request) {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessOwner();
   if (denied) return denied;
 
   try {

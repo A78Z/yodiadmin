@@ -1,22 +1,24 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
-import { isAdminEmail } from "@/lib/admin-access";
+import { claimedRole } from "@/lib/admin-access";
 
-// La même question des deux côtés : sinon un client connecté tournerait en boucle entre "/" et "/dashboard".
+// Premier filtre, sans base de données. Une personne ajoutée puis supprimée garde son jeton :
+// c'est app/dashboard/layout.tsx qui l'arrête. Depuis "/", on ne la renvoie donc pas ici vers "/dashboard"
+// (elle tournerait en boucle) : app/page.tsx le fait, après avoir vérifié en base.
 export async function middleware(request: NextRequest) {
   const token = await getToken({ req: request });
-  const isAdmin = isAdminEmail(token?.email);
+  const role = claimedRole(token);
   const isAuthPage = request.nextUrl.pathname === "/";
 
   if (isAuthPage) {
-    if (isAdmin) {
+    if (role === "owner") {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
     return NextResponse.next();
   }
 
-  if (!isAdmin) {
+  if (!role) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

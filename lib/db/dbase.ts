@@ -30,6 +30,12 @@ export const connectDB = async (): Promise<string> => {
         return mongoose;
       });
   }
-  cached.conn = await cached.promise;
+  try {
+    cached.conn = await cached.promise;
+  } catch (error) {
+    // Sans cela, une seule coupure bloquerait ce serveur jusqu’à son redémarrage.
+    cached.promise = null;
+    throw error;
+  }
   return "Connected to database with success";
 };

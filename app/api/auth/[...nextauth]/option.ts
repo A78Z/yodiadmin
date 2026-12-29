@@ -3,7 +3,9 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
 import { connectDB } from "@/lib/db/dbase";
-import { isAdminEmail } from "@/lib/admin-access";
+import { isAdminEmail, ownerEmails } from "@/lib/admin-access";
+import TeamMember from "@/lib/models/teamMember";
+import { normalizeEmail } from "@/lib/team";
 
 connectDB();
 
@@ -27,7 +29,21 @@ export const options: NextAuthOptions = {
       async authorize(
         credentials: Record<"email" | "password", string> | undefined
       ) {
-        if (credentials) {
+        // Uniquement du texte : un objet comme {"$ne": ""} deviendrait une requête MongoDB.
+        if (credentials && typeof credentials.email === "string" && typeof credentials.password === "string") {
+          // Personne ajoutée depuis la page Utilisateurs. Un compte principal garde toujours son propre mot de passe.
+          const member = isAdminEmail(credentials.email) ? null : await TeamMember.findOne({ email: normalizeEmail(credentials.email) });
+          if (member) {
+            if (!(await bcrypt.compare(credentials.password, member.password))) {
+              throw new Error("Mot de passe incorrect");
+            }
+            // Sans ADMIN_EMAILS, tout est fermé.
+            if (ownerEmails().length === 0) {
+              throw new Error("Vous n'êtes pas autorisé à accéder à cette application");
+            }
+            return { id: member._id.toString(), email: member.email, firstname: member.firstname, lastname: member.lastname, member: true };
+          }
+
           const isUserExist = await UserModel.findOne({
             email: credentials.email,
           });
@@ -78,6 +94,7 @@ export const options: NextAuthOptions = {
         token.city = user.city;
         token.zip = user.zip;
         token.country = user.country;
+        token.member = user.member === true;
       }
       return token;
     },
@@ -92,6 +109,7 @@ export const options: NextAuthOptions = {
         session.user.city = token.city as string;
         session.user.zip = token.zip as string;
         session.user.country = token.country as string;
+        session.user.member = token.member === true;
       }
       return session;
     },

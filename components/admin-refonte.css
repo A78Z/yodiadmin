@@ -38,7 +38,7 @@ button:disabled { cursor:default; }
 .nav-lien[aria-current] { color:var(--brun-fonce); }
 .nav-lien[aria-current] .nav-icone { background:var(--sable); }
 .nav-badge { position:absolute; top:-3px; right:4px; min-width:21px; height:21px; padding:0 5px; display:grid; place-items:center; border-radius:999px; background:var(--brun); color:#fff; font-size:.8125rem; font-weight:600; line-height:1; }
-.nav-long { display:none; }
+.nav-long,.nav-large { display:none; }
 
 @media (min-width:1000px) {
   .coque { display:grid; grid-template-columns:272px minmax(0,1fr); }
@@ -54,6 +54,7 @@ button:disabled { cursor:default; }
   .nav-lien { position:relative; }
   .nav-badge { top:50%; right:14px; translate:0 -50%; min-width:26px; height:26px; font-size:.9375rem; }
   .nav-long { display:inline; }
+  .nav-large { display:flex; }
   .nav-court { display:none; }
   .outils { margin-top:auto; flex-direction:column; align-items:stretch; gap:16px; }
   .outils .segment > * { flex:1; }
@@ -357,3 +358,12 @@ button:disabled { cursor:default; }
 /* Le montant du mois tient toujours sur une ligne, même avec un million : sa taille suit la largeur de la case. */
 .chiffre-principal { container-type:inline-size; }
 .chiffre-principal strong { white-space:nowrap; font-size:min(3.4rem,12.4cqi); }
+
+/* ---------- Utilisateurs ---------- */
+.utilisateurs { display:grid; gap:14px; }
+.utilisateur { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; }
+.utilisateur > div { min-width:0; flex:1 1 220px; }
+.utilisateur h2 { font-size:1.3125rem; }
+.acces { display:grid; gap:12px; padding:16px; border-radius:14px; background:var(--sable); }
+.acces dt { font-size:.9375rem; color:var(--brun-fonce); }
+.acces dd { font-weight:600; overflow-wrap:anywhere; }

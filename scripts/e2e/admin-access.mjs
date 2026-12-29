@@ -43,6 +43,9 @@ const calls = {
   'GET /api/products/[id]/image': { url: `/api/products/${id('a')}/image` },
   'PUT /api/products/[id]': { url: `/api/products/${id('a')}`, body: { price: 1 } },
   'DELETE /api/products/[id]': { url: `/api/products/${id('a')}` },
+  'GET /api/team': {},
+  'POST /api/team': { body: { firstname: 'Fatou', lastname: 'Démo', email: 'fatou@yodi-demo.test', password: 'un-mot-de-passe' }, ok: 201 },
+  'DELETE /api/team/[id]': { url: `/api/team/${id('9')}` },
   'GET /api/users': {},
   'DELETE /api/users/[id]': { url: `/api/users/${id('e')}` },
   'GET /api/whatsapp-orders': {},
@@ -54,6 +57,9 @@ const pages = globSync('app/dashboard/**/page.tsx').map(file => file.replace(/^a
 
 let mongo, sms, admin, closed, preview, otherGallery, passwordHash;
 const databases = () => ['admin_e2e', 'yodi_test'].map(name => mongoose.connection.useDb(name, { useCache: true }).db);
+// Session d'une personne ajoutée depuis la page Utilisateurs.
+const MEMBER = 'equipe@yodi-demo.test';
+const memberCookie = async (memberId = id('9'), email = MEMBER) => `next-auth.session-token=${await jwt.encode({ token: { id: memberId, email, member: true }, secret: SECRET })}`;
 const cookie = async email => `next-auth.session-token=${await jwt.encode({ token: { id: id('b'), email }, secret: SECRET })}`;
 
 function call(server, name, session) {
@@ -105,6 +111,7 @@ beforeEach(async () => {
   for (const db of databases()) {
     for (const { name } of await db.listCollections().toArray()) await db.collection(name).deleteMany({});
     await db.collection('users').insertMany([[oid('b'), ADMIN], [oid('e'), CUSTOMER]].map(([_id, email], n) => ({ ...newUser, _id, email, phone: `+22177000000${n}`, password: passwordHash })));
+    await db.collection('admin_members').insertOne({ _id: oid('9'), firstname: 'Moussa', lastname: 'Démo', email: MEMBER, password: passwordHash, createdAt: new Date() });
     await db.collection('products').insertOne({ ...productBody, _id: oid('a'), sku: 'ANCIEN', imageUrl: PHOTO });
     await db.collection('currencies').insertOne({ _id: oid('c'), name: 'USD', rate: 1 });
     await db.collection('orders').insertOne({ _id: oid('d'), userId: id('e'), products: [{ title: 'Savon', price: 1000, quantity: 1, imageUrl: PHOTO, description: 'longue' }], shippingInfo: { firstname: 'Awa', lastname: 'Diop', phone: '77 000 00 01' }, shippingCost: 0, total: 1000, paymentMethod: 'cod', status: 'pending', createdAt: new Date() });
@@ -204,4 +211,73 @@ test('pages : anonyme et client renvoyés à la connexion sans boucle, administr
   assert.equal((await open('/'))[0], 200);
   assert.equal((await open('/', await cookie(CUSTOMER)))[0], 200);
   assert.deepEqual(await open('/', await cookie(ADMIN)), [307, '/dashboard']);
+});
+
+const team = async (session, method = 'GET', body, path = '') => {
+  const response = await fetch(`${admin.url}/api/team${path}`, { method, headers: { 'Content-Type': 'application/json', cookie: session }, body: body && JSON.stringify(body) });
+  return { status: response.status, data: await response.json() };
+};
+const fatou = { firstname: ' Fatou ', lastname: '', email: ' Fatou@Yodi-Demo.test ', password: 'un-mot-de-passe' };
+
+test('utilisateur ajouté : se connecte, travaille, mais ne gère pas les accès', async () => {
+  assert.equal((await team(await cookie(ADMIN), 'POST', fatou)).status, 201);
+  const stored = await databases()[0].collection('admin_members').findOne({ email: 'fatou@yodi-demo.test' });
+  assert.equal(stored.firstname, 'Fatou');
+  assert.ok(stored.password.startsWith('$2') && !JSON.stringify(stored).includes(fatou.password), 'mot de passe jamais enregistré en clair');
+  assert.match((await signIn(admin, fatou.email, 'mauvais')).error, /Mot de passe incorrect/);
+  const { session } = await signIn(admin, 'FATOU@yodi-demo.test', fatou.password);
+  assert.ok(session);
+  assert.equal((await fetch(`${admin.url}/dashboard`, { redirect: 'manual', headers: { cookie: session } })).status, 200);
+  assert.equal((await fetch(`${admin.url}/`, { redirect: 'manual', headers: { cookie: session } })).headers.get('location'), '/dashboard');
+  for (const name of Object.keys(calls).filter(name => name.startsWith('GET ') && !calls[name].preview)) assert.equal((await call(admin, name, session)).status, name === 'GET /api/team' ? 403 : 200, name);
+  const initial = await snapshot();
+  assert.equal((await team(session, 'POST', { ...fatou, email: 'intrus@yodi-demo.test' })).status, 403);
+  assert.equal((await team(session, 'DELETE', undefined, `/${id('9')}`)).status, 403);
+  assert.equal(await snapshot(), initial);
+  const page = await (await fetch(`${admin.url}/dashboard/users`, { headers: { cookie: session } })).text();
+  assert.match(page, /Seul le compte principal/);
+});
+test('utilisateur supprimé : sa session ouverte est coupée aussitôt, sans boucle', async () => {
+  const session = await memberCookie();
+  assert.equal((await call(admin, 'GET /api/orders', session)).status, 200);
+  assert.equal((await team(await cookie(ADMIN), 'DELETE', undefined, `/${id('9')}`)).status, 200);
+  for (const name of Object.keys(calls).filter(name => !calls[name].preview)) assert.equal((await call(admin, name, session)).status, 403, name);
+  const page = await fetch(`${admin.url}/dashboard`, { redirect: 'manual', headers: { cookie: session } });
+  assert.deepEqual([page.status, page.headers.get('location')], [307, '/']);
+  assert.equal((await fetch(`${admin.url}/`, { redirect: 'manual', headers: { cookie: session } })).status, 200);
+  assert.match((await signIn(admin, MEMBER, PASSWORD)).error, /incorrect/);
+  assert.equal((await team(await cookie(ADMIN), 'DELETE', undefined, `/${id('9')}`)).status, 404);
+  assert.equal((await team(await cookie(ADMIN), 'DELETE', undefined, '/pas-un-identifiant')).status, 404);
+  // Ajoutée de nouveau, la personne doit se reconnecter : l'ancienne session reste fermée.
+  assert.equal((await team(await cookie(ADMIN), 'POST', { ...fatou, email: MEMBER })).status, 201);
+  assert.equal((await call(admin, 'GET /api/orders', session)).status, 403);
+});
+test('utilisateurs : doublons, compte principal et saisies invalides refusés', async () => {
+  const owner = await cookie(ADMIN);
+  const initial = await snapshot();
+  for (const email of [MEMBER, MEMBER.toUpperCase(), ADMIN, ADMIN.toUpperCase()]) assert.equal((await team(owner, 'POST', { ...fatou, email })).status, 409, email);
+  for (const wrong of [{ firstname: ' ' }, { email: 'pas-une-adresse' }, { email: { $ne: '' } }, { password: 'court' }, { password: ['un-mot-de-passe'] }, { password: 'é'.repeat(40) }]) assert.equal((await team(owner, 'POST', { ...fatou, ...wrong })).status, 400, JSON.stringify(wrong));
+  assert.equal(await snapshot(), initial);
+  const twice = await Promise.all([1, 2].map(() => team(owner, 'POST', fatou)));
+  assert.deepEqual(twice.map(({ status }) => status).sort(), [201, 409]);
+});
+test('utilisateurs : la liste ne contient aucun mot de passe', async () => {
+  const { data } = await team(await cookie(ADMIN));
+  assert.deepEqual(data.owners.map(({ email }) => email), ['autre@yodi-demo.test', ADMIN]);
+  assert.deepEqual(data.members.map(({ email, name }) => [email, name]), [[MEMBER, 'Moussa Démo']]);
+  assert.doesNotMatch(JSON.stringify(data), /password|\$2/);
+});
+test('utilisateurs : aucun moyen détourné d’obtenir l’accès', async () => {
+  // Une session d'utilisateur ne devient jamais compte principal, même avec son adresse.
+  assert.equal((await team(await memberCookie(id('9'), ADMIN))).status, 403);
+  assert.equal((await call(admin, 'GET /api/orders', await memberCookie(id('b'), ADMIN))).status, 403);
+  // « autre@ » est dans ADMIN_EMAILS mais n'a pas encore de compte : un utilisateur ne doit pas pouvoir le créer.
+  const claim = await fetch(`${admin.url}/api/auth/register/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: await memberCookie() }, body: JSON.stringify({ data: { ...newUser, email: 'autre@yodi-demo.test', password: PASSWORD, code: '1234' } }) });
+  assert.equal(claim.status, 403);
+  assert.equal(await databases()[0].collection('users').countDocuments({ email: 'autre@yodi-demo.test' }), 0);
+  // L'adresse seule ne suffit pas : il faut la session ouverte avec le mot de passe de l'utilisateur.
+  assert.equal((await call(admin, 'GET /api/orders', await cookie(MEMBER))).status, 403);
+  // Sans ADMIN_EMAILS, les utilisateurs ajoutés sont fermés eux aussi.
+  assert.equal((await call(closed, 'GET /api/orders', await memberCookie())).status, 403);
+  assert.match((await signIn(closed, MEMBER, PASSWORD)).error, /pas autorisé/);
 });
