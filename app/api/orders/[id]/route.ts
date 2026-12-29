@@ -4,8 +4,6 @@ import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
 import { ORDER_STATUS } from "@/lib/constants";
 
-await connectDB();
-
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -16,6 +14,7 @@ export async function PATCH(
   const { id: orderId } = await params;
 
   try {
+    await connectDB();
     const { status } = await request.json();
 
     if (!status || !Object.keys(ORDER_STATUS).includes(status)) {
@@ -68,6 +67,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
+    await connectDB();
     const order = await Order.findByIdAndDelete(id);
     if (!order) {
       return NextResponse.json(

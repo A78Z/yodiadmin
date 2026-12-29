@@ -3,13 +3,12 @@ import { connectDB } from "@/lib/db/dbase";
 import { denyUnlessAdmin } from "@/lib/admin-guard";
 import UserModel from "@/lib/models/user";
 
-connectDB();
-
 export async function GET(request: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");

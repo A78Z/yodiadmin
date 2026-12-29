@@ -5,13 +5,12 @@ import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { DUPLICATE_SKU, isDuplicate } from "@/lib/db/duplicate";
 import { productInput } from "@/lib/product-input";
 
-connectDB();
-
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { id } = await params;
     const product = await Product.findById(id);
 
@@ -40,6 +39,7 @@ export async function PUT(
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { id } = await params;
     const input = productInput(await req.json(), false);
     if ("error" in input) return NextResponse.json(input, { status: 400 });
@@ -76,6 +76,7 @@ export async function DELETE(
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { id } = await params;
     const product = await Product.findByIdAndDelete(id);
 

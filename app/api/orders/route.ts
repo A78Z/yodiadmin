@@ -5,13 +5,12 @@ import { connectDB } from "@/lib/db/dbase";
 import { ORDER_PRODUCTS } from "@/lib/product-image";
 import { escapeRegex } from "@/lib/regex";
 
-await connectDB();
-
 export async function GET(req: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { searchParams } = new URL(req.url);
     const asked = Math.max(1, parseInt(searchParams.get("page") || "1") || 1);
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "10") || 10));

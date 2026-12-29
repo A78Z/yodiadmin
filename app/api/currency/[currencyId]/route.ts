@@ -4,7 +4,6 @@ import { connectDB } from "@/lib/db/dbase";
 import { isRate } from "@/lib/money";
 import { denyUnlessAdmin } from "@/lib/admin-guard";
 
-await connectDB();
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ currencyId: string }> }
@@ -13,6 +12,7 @@ export async function PUT(
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { currencyId } = await params;
     const { rate } = Object(await req.json());
     if (!isRate(rate)) return NextResponse.json({ error: "Indiquez un taux supérieur à 0." }, { status: 400 });

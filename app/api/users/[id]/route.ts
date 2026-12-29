@@ -4,8 +4,6 @@ import { denyUnlessAdmin } from "@/lib/admin-guard";
 import { isAdminEmail } from "@/lib/admin-access";
 import UserModel from "@/lib/models/user";
 
-connectDB();
-
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -14,6 +12,7 @@ export async function DELETE(
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { id } = await params;
     // Supprimer un compte administrateur fermerait l'admin à cette personne.
     const target = await UserModel.findById(id).select("email");

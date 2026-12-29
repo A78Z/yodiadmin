@@ -7,13 +7,12 @@ import { PRODUCT_IMAGE } from "@/lib/product-image";
 import { productInput } from "@/lib/product-input";
 import { escapeRegex } from "@/lib/regex";
 
-connectDB();
-
 export async function GET(req: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   try {
+    await connectDB();
     const { searchParams } = new URL(req.url);
     const asked = Math.max(1, parseInt(searchParams.get("page") || "1") || 1);
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "10") || 10));
@@ -77,6 +76,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
+    await connectDB();
     const input = productInput(await req.json(), true);
     if ("error" in input) return NextResponse.json(input, { status: 400 });
     const product = await Product.create(input.set);

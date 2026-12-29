@@ -7,8 +7,6 @@ import { isAdminEmail, ownerEmails } from "@/lib/admin-access";
 import TeamMember from "@/lib/models/teamMember";
 import { normalizeEmail } from "@/lib/team";
 
-connectDB();
-
 export const options: NextAuthOptions = {
   pages: {
     signIn: "/",
@@ -31,6 +29,7 @@ export const options: NextAuthOptions = {
       ) {
         // Uniquement du texte : un objet comme {"$ne": ""} deviendrait une requête MongoDB.
         if (credentials && typeof credentials.email === "string" && typeof credentials.password === "string") {
+          await connectDB();
           // Personne ajoutée depuis la page Utilisateurs. Un compte principal garde toujours son propre mot de passe.
           const member = isAdminEmail(credentials.email) ? null : await TeamMember.findOne({ email: normalizeEmail(credentials.email) });
           if (member) {

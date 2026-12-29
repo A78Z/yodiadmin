@@ -7,8 +7,6 @@ import User from "@/lib/models/user";
 
 // const resend = new Resend(process.env.RESEND_SERVICESMS_API_KEY);
 
-connectDB();
-
 // Création de compte depuis l'admin : réservée aux administrateurs. Les clients s'inscrivent sur la boutique, qui a ses propres routes.
 export async function POST(req: Request) {
   const denied = await denyUnlessOwner();
@@ -16,6 +14,7 @@ export async function POST(req: Request) {
 
   const data = await req.json();
   const { phone, email } = data;
+  await connectDB();
   const isUserAlreadyEmailExist = await User.findOne({
     email: email,
   });

@@ -5,8 +5,6 @@ import { denyUnlessOwner } from "@/lib/admin-guard";
 
 import bcrypt from "bcrypt";
 
-await connectDB();
-
 // Compte principal seulement : sinon une personne ajoutée pourrait créer le compte d'une adresse
 // de ADMIN_EMAILS qui n'existe pas encore, avec son propre mot de passe, et devenir compte principal.
 export async function POST(req: Request) {
@@ -14,6 +12,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
+    await connectDB();
     const data = await req.json();
 
     const {

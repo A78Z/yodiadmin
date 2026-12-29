@@ -7,13 +7,12 @@ import { mergeMonthlyStats, monthlySales } from "@/lib/whatsapp-orders/store";
 // `total` est dans la devise du client : on le ramène en FCFA avant d'additionner.
 const TOTAL_FCFA = { $cond: [{ $eq: ["$selectedCurrency", "USD"] }, { $multiply: ["$total", "$valueCurrency"] }, "$total"] };
 
-await connectDB();
-
 export async function GET() {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   try {
+    await connectDB();
     // Statistiques des commandes par statut
     const statusStats = await Order.aggregate([
       {

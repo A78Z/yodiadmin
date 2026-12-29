@@ -4,8 +4,6 @@ import { connectDB } from "@/lib/db/dbase";
 import { isRate } from "@/lib/money";
 import { denyUnlessAdmin } from "@/lib/admin-guard";
 
-await connectDB();
-
 export async function POST(req: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
@@ -14,6 +12,7 @@ export async function POST(req: Request) {
   if (typeof name !== "string" || !name.trim() || !isRate(rate)) return NextResponse.json({ error: "Indiquez un taux supérieur à 0." }, { status: 400 });
 
   try {
+    await connectDB();
     // Un seul taux existe : la boutique lit le premier. En créer un second n'aurait aucun effet.
     const currency = await Currency.findOneAndUpdate({}, { $set: { rate }, $setOnInsert: { name } }, { upsert: true, new: true });
     return NextResponse.json(currency, { status: 201 });
@@ -31,6 +30,7 @@ export async function GET() {
   if (denied) return denied;
 
   try {
+    await connectDB();
     const currency = await Currency.findOne().select("_id name rate");
     return NextResponse.json(currency, { status: 200 });
   } catch (error) {
