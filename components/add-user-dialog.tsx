@@ -1,34 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Copy } from "lucide-react";
+import { AccessDetails } from "@/components/access-details";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { api, messageOf, notify } from "@/lib/notify";
+import { api, messageOf } from "@/lib/notify";
 import { MIN_PASSWORD, normalizeEmail, readNewMember, suggestPassword, type NewMember } from "@/lib/team";
-
-function Access({ member, onClose }: { member: NewMember; onClose: () => void }) {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`Administration Yodi-K : ${window.location.origin}\nE-mail : ${member.email}\nMot de passe : ${member.password}`);
-      notify.ok("Accès copiés");
-    } catch { notify.error("La copie n’a pas marché. Notez le mot de passe à la main."); }
-  };
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{member.firstname} peut se connecter</DialogTitle>
-        <DialogDescription>Transmettez-lui ces accès maintenant : le mot de passe ne sera plus affiché.</DialogDescription>
-      </DialogHeader>
-      <dl className="acces"><div><dt>Adresse e-mail</dt><dd>{member.email}</dd></div><div><dt>Mot de passe</dt><dd>{member.password}</dd></div></dl>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>Fermer</Button>
-        <Button onClick={copy}><Copy aria-hidden="true" />Copier les accès</Button>
-      </DialogFooter>
-    </>
-  );
-}
 
 export function AddUserDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => Promise<void> }) {
   const [form, setForm] = useState<NewMember>(() => ({ firstname: "", lastname: "", email: "", password: suggestPassword() }));
@@ -55,7 +33,7 @@ export function AddUserDialog({ onClose, onAdded }: { onClose: () => void; onAdd
     // Ni un clic à côté ni Échap ne font perdre le mot de passe affiché.
     <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <DialogContent onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (created) event.preventDefault(); }}>
-        {created ? <Access member={created} onClose={onClose} /> : (
+        {created ? <AccessDetails title={`${created.firstname} peut se connecter`} email={created.email} password={created.password} onClose={onClose} /> : (
           <>
             <DialogHeader>
               <DialogTitle>Ajouter un utilisateur</DialogTitle>

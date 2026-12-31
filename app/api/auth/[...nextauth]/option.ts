@@ -40,7 +40,7 @@ export const options: NextAuthOptions = {
             if (ownerEmails().length === 0) {
               throw new Error("Vous n'êtes pas autorisé à accéder à cette application");
             }
-            return { id: member._id.toString(), email: member.email, firstname: member.firstname, lastname: member.lastname, member: true };
+            return { id: member._id.toString(), email: member.email, firstname: member.firstname, lastname: member.lastname, member: true, passwordVersion: member.passwordChangedAt?.getTime() ?? 0 };
           }
 
           const isUserExist = await UserModel.findOne({
@@ -74,6 +74,7 @@ export const options: NextAuthOptions = {
             city: isUserExist.city,
             zip: isUserExist.zip,
             country: isUserExist.country,
+            passwordVersion: isUserExist.passwordChangedAt?.getTime() ?? 0,
           };
         }
 
@@ -94,6 +95,7 @@ export const options: NextAuthOptions = {
         token.zip = user.zip;
         token.country = user.country;
         token.member = user.member === true;
+        token.passwordVersion = user.passwordVersion ?? 0;
       }
       return token;
     },
@@ -109,6 +111,7 @@ export const options: NextAuthOptions = {
         session.user.zip = token.zip as string;
         session.user.country = token.country as string;
         session.user.member = token.member === true;
+        session.user.passwordVersion = typeof token.passwordVersion === "number" ? token.passwordVersion : 0;
       }
       return session;
     },

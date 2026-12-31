@@ -45,6 +45,8 @@ const calls = {
   'DELETE /api/products/[id]': { url: `/api/products/${id('a')}` },
   'GET /api/team': {},
   'POST /api/team': { body: { firstname: 'Fatou', lastname: 'Démo', email: 'fatou@yodi-demo.test', password: 'un-mot-de-passe' }, ok: 201 },
+  'PATCH /api/team': { body: { email: ADMIN, password: 'un-nouveau-secret', currentPassword: PASSWORD } },
+  'PATCH /api/team/[id]': { url: `/api/team/${id('9')}`, body: { password: 'un-nouveau-secret' } },
   'DELETE /api/team/[id]': { url: `/api/team/${id('9')}` },
   'GET /api/users': {},
   'DELETE /api/users/[id]': { url: `/api/users/${id('e')}` },
@@ -260,6 +262,39 @@ test('utilisateurs : doublons, compte principal et saisies invalides refusés', 
   assert.equal(await snapshot(), initial);
   const twice = await Promise.all([1, 2].map(() => team(owner, 'POST', fatou)));
   assert.deepEqual(twice.map(({ status }) => status).sort(), [201, 409]);
+});
+test('mot de passe d’un utilisateur : le nouveau marche, l’ancien et les sessions ouvertes sont fermés', async () => {
+  const owner = await cookie(ADMIN), next = 'un-nouveau-secret';
+  const { session } = await signIn(admin, MEMBER, PASSWORD);
+  assert.equal((await call(admin, 'GET /api/orders', session)).status, 200);
+  const initial = await snapshot();
+  assert.equal((await team(session, 'PATCH', { password: next }, `/${id('9')}`)).status, 403, 'un utilisateur ne change aucun mot de passe');
+  assert.equal((await team(session, 'PATCH', { email: ADMIN, password: next, currentPassword: PASSWORD })).status, 403);
+  for (const password of ['court', undefined, { $ne: '' }]) assert.equal((await team(owner, 'PATCH', { password }, `/${id('9')}`)).status, 400);
+  for (const path of [`/${id('8')}`, '/pas-un-identifiant']) assert.equal((await team(owner, 'PATCH', { password: next }, path)).status, 404);
+  assert.equal(await snapshot(), initial);
+  assert.equal((await team(owner, 'PATCH', { password: next }, `/${id('9')}`)).status, 200);
+  assert.equal((await call(admin, 'GET /api/orders', session)).status, 403);
+  assert.match((await signIn(admin, MEMBER, PASSWORD)).error, /Mot de passe incorrect/);
+  const again = await signIn(admin, MEMBER, next);
+  assert.equal((await call(admin, 'GET /api/orders', again.session)).status, 200);
+  assert.ok(!(await snapshot()).includes(next), 'jamais enregistré en clair');
+});
+test('mot de passe d’un compte principal : exige celui de la personne connectée, et ferme ses sessions sans boucle', async () => {
+  const { session } = await signIn(admin, ADMIN, PASSWORD), next = 'un-nouveau-secret';
+  const initial = await snapshot();
+  for (const currentPassword of ['mauvais', undefined, { $ne: '' }]) assert.equal((await team(session, 'PATCH', { email: ADMIN, password: next, currentPassword })).status, 400);
+  assert.equal((await team(session, 'PATCH', { email: ADMIN, password: 'court', currentPassword: PASSWORD })).status, 400);
+  // Ni un client, ni une adresse sans compte, ni une requête déguisée.
+  for (const email of [CUSTOMER, 'autre@yodi-demo.test', { $ne: '' }, undefined]) assert.equal((await team(session, 'PATCH', { email, password: next, currentPassword: PASSWORD })).status, 404);
+  assert.equal(await snapshot(), initial);
+  assert.equal((await team(session, 'PATCH', { email: ADMIN, password: next, currentPassword: PASSWORD })).status, 200);
+  assert.equal((await call(admin, 'GET /api/orders', session)).status, 403);
+  const page = await fetch(`${admin.url}/dashboard`, { redirect: 'manual', headers: { cookie: session } });
+  assert.deepEqual([page.status, page.headers.get('location')], [307, '/']);
+  assert.equal((await fetch(`${admin.url}/`, { redirect: 'manual', headers: { cookie: session } })).status, 200);
+  assert.match((await signIn(admin, ADMIN, PASSWORD)).error, /Mot de passe incorrect/);
+  assert.equal((await call(admin, 'GET /api/team', (await signIn(admin, ADMIN, next)).session)).status, 200);
 });
 test('utilisateurs : la liste ne contient aucun mot de passe', async () => {
   const { data } = await team(await cookie(ADMIN));

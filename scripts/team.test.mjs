@@ -1,7 +1,7 @@
 // Règles des personnes ajoutées à l'admin (lib/team.ts, lib/admin-access.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN_PASSWORD, readNewMember, suggestPassword } from '../lib/team.ts';
+import { MIN_PASSWORD, readNewMember, readNewPassword, suggestPassword } from '../lib/team.ts';
 import { claimedRole } from '../lib/admin-access.ts';
 
 const valid = { firstname: 'Awa', lastname: '', email: ' Awa@Exemple.TEST ', password: 'dix-lettres' };
@@ -16,6 +16,10 @@ test('mot de passe proposé : accepté par les règles et jamais le même', () =
   const proposals = Array.from({ length: 50 }, suggestPassword);
   assert.equal(new Set(proposals).size, 50);
   for (const password of proposals) { assert.ok(password.length >= MIN_PASSWORD); assert.ok('member' in readNewMember({ ...valid, password })); }
+});
+test('nouveau mot de passe : mêmes règles que pour un ajout', () => {
+  assert.deepEqual(readNewPassword({ password: 'dix-lettres', role: 'owner' }), { password: 'dix-lettres' });
+  for (const body of [null, 'texte', {}, { password: 'court' }, { password: ['un-mot-de-passe'] }, { password: 'é'.repeat(40) }]) assert.ok('error' in readNewPassword(body), JSON.stringify(body));
 });
 test('rôle : la marque « ajouté » l’emporte, et sans compte principal tout est fermé', () => {
   assert.equal(claimedRole({ email: 'a@b.c' }, 'a@b.c'), 'owner');

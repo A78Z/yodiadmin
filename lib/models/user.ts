@@ -10,6 +10,7 @@ export interface IUser extends Document {
   zip: string;
   country: string;
   password: string;
+  passwordChangedAt?: Date;
 }
 
 const userSchema = new Schema(
@@ -23,6 +24,7 @@ const userSchema = new Schema(
     zip: { type: String, required: false },
     country: { type: String, required: false },
     password: { type: String, required: true },
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true }
 );

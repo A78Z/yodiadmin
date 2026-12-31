@@ -6,21 +6,26 @@ import { options } from "@/app/api/auth/[...nextauth]/option";
 import { claimedRole, type Role } from "@/lib/admin-access";
 import { connectDB } from "@/lib/db/dbase";
 import TeamMember from "@/lib/models/teamMember";
+import User from "@/lib/models/user";
 
 export const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
-// Relu à chaque requête, car une session dure 30 jours : une personne supprimée perd l'accès aussitôt.
+// Relu à chaque requête, car une session dure 30 jours : une personne supprimée, ou dont le
+// mot de passe a changé, perd l'accès aussitôt.
 async function readAccess(): Promise<{ connected: boolean; role: Role | null }> {
   const session = await getServerSession(options);
   if (!session) return { connected: false, role: null };
   const role = claimedRole(session.user);
-  if (role !== "member") return { connected: true, role };
+  if (!role) return { connected: true, role };
   await connectDB();
-  const { id, email } = session.user;
+  const { id, email, passwordVersion } = session.user;
+  // `null` trouve aussi les comptes sans ce champ : leur mot de passe n'a jamais changé.
+  const passwordChangedAt = passwordVersion ? new Date(passwordVersion) : null;
   // L'identifiant change si la personne est ajoutée de nouveau : ses anciennes sessions restent fermées.
-  const exists = isValidObjectId(id) && await TeamMember.exists({ _id: String(id), email: String(email) });
-  return { connected: true, role: exists ? "member" : null };
+  const account = { _id: String(id), email: String(email), passwordChangedAt };
+  const exists = isValidObjectId(id) && await (role === "member" ? TeamMember.exists(account) : User.exists(account));
+  return { connected: true, role: exists ? role : null };
 }
 
 export const adminRole = async () => (await readAccess()).role;

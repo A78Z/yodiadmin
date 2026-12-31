@@ -16,3 +16,5 @@
 2026-12-29 · photos de produits : servies par /api/products/[id]/image, jamais en base64 dans les listes
 2026-12-29 · nettoyage : 35 fichiers de l'ancien design retirés (aucun import) ; lib/models/newsletter.ts gardé, c'est un modèle de données
 2026-12-29 · utilisateurs : personnes ajoutées dans `admin_members`, à part des comptes clients ; seuls les comptes de `ADMIN_EMAILS` en ajoutent ou en suppriment (denyUnlessOwner) ; présence vérifiée en base à chaque requête pour couper l'accès aussitôt
+2026-12-31 · mots de passe : changés depuis la page Utilisateurs ; pour un compte principal, on redemande celui de la personne connectée ; `passwordChangedAt` ferme les sessions ouvertes (lib/admin-guard.ts)
+2026-12-31 · domaine : l'admin est sur admin.yodikstore.com, admin.yodi-k.com y redirige (next.config.ts)

@@ -7,6 +7,7 @@ export interface ITeamMember {
   lastname: string;
   email: string;
   password: string;
+  passwordChangedAt?: Date;
   createdAt: Date;
 }
 
@@ -17,6 +18,7 @@ const teamMemberSchema = new Schema<ITeamMember>(
     // Toujours en minuscules : voir normalizeEmail (lib/team.ts).
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true },
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true, collection: "admin_members" }
 );

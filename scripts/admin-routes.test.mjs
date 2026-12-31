@@ -15,7 +15,7 @@ test('galerie : son contrôle commence lui aussi par denyUnlessAdmin', () => {
 });
 test('utilisateurs : toutes les routes exigent le compte principal', () => {
   const team = apiHandlers().filter(({ path }) => path.startsWith('/api/team'));
-  assert.equal(team.length, 3);
+  assert.equal(team.length, 5);
   for (const { name, body } of team) assert.match(body, /^\s*const denied = await denyUnlessOwner\(\);/, name);
 });
 test('pages : tout /dashboard passe par le middleware et par la mise en page serveur', () => {

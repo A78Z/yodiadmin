@@ -1,11 +1,13 @@
 import bcrypt from "bcrypt";
-import { ownerEmails } from "@/lib/admin-access";
+import { getServerSession } from "next-auth";
+import { options } from "@/app/api/auth/[...nextauth]/option";
+import { isAdminEmail, ownerEmails } from "@/lib/admin-access";
 import { denyUnlessOwner, json } from "@/lib/admin-guard";
 import { connectDB } from "@/lib/db/dbase";
 import { isDuplicate } from "@/lib/db/duplicate";
 import TeamMember from "@/lib/models/teamMember";
 import User from "@/lib/models/user";
-import { normalizeEmail, readNewMember, type Team } from "@/lib/team";
+import { normalizeEmail, readNewMember, readNewPassword, type Team } from "@/lib/team";
 
 const ALREADY = "Cette adresse e-mail a déjà accès à l’administration.";
 const fullName = (person?: { firstname?: string; lastname?: string }) => [person?.firstname, person?.lastname].filter(Boolean).join(" ");
@@ -48,4 +50,24 @@ export async function POST(request: Request) {
     const created = await TeamMember.create({ ...member, password: await bcrypt.hash(member.password, 12) });
     return json({ id: created._id.toString() }, 201);
   } catch (error) { return isDuplicate(error) ? json({ error: ALREADY }, 409) : serverError(error); }
+}
+
+// Nouveau mot de passe d'un compte principal. On redemande celui de la personne connectée :
+// une page laissée ouverte ne doit pas suffire pour prendre un compte principal.
+export async function PATCH(request: Request) {
+  const denied = await denyUnlessOwner();
+  if (denied) return denied;
+  const body = await request.json().catch(() => null);
+  const result = readNewPassword(body);
+  if ("error" in result) return json({ error: result.error }, 400);
+  const { email, currentPassword } = body as Record<string, unknown>;
+  if (!isAdminEmail(email)) return json({ error: "Ce compte principal n’existe pas." }, 404);
+  try {
+    await connectDB();
+    const session = await getServerSession(options);
+    const me = await User.findOne({ email: session!.user.email }).select("password");
+    if (typeof currentPassword !== "string" || !me || !(await bcrypt.compare(currentPassword, me.password))) return json({ error: "Votre mot de passe actuel est incorrect." }, 400);
+    const { matchedCount } = await User.updateOne({ email: String(email) }, { $set: { password: await bcrypt.hash(result.password, 12), passwordChangedAt: new Date() } });
+    return matchedCount ? json({ ok: true }) : json({ error: "Ce compte principal n’existe pas." }, 404);
+  } catch (error) { return serverError(error); }
 }
