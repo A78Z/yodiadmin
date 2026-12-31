@@ -1,7 +1,7 @@
 // Les photos sont enregistrées dans la base, en texte (500 Ko à 1 Mo chacune).
 // Les listes ne les transportent donc jamais : elles donnent une adresse, et le navigateur
 // charge chaque photo réduite, une seule fois, quand elle apparaît à l'écran.
-export const STORE_URL = "https://yodi-k.com";
+export const STORE_URL = "https://yodikstore.com";
 
 // Expression MongoDB : photo en base → notre route ; chemin de la boutique → adresse complète ; sinon inchangée.
 const imageAddress = (field: string, route: unknown[]) => {
